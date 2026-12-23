@@ -14,7 +14,7 @@ export interface QueueOptions {
 
 interface Wanted { titles: DetectedTitle[]; url?: string; }
 interface Health { count: number; retryAt: number; error: string; }
-interface Stopped { paused: boolean; failed: Array<[string, Array<string | undefined>]>; }
+interface Stopped { pausedOn?: Array<string | undefined>; failed: Array<[string, Array<string | undefined>]>; }
 type Job = { key: string; title: DetectedTitle; clicked: boolean; slow: boolean };
 
 const HEALTH_KEY = "csfd-health";
@@ -38,7 +38,8 @@ export class LookupQueue {
    */
   private failed = new Map<string, Array<string | undefined>>();
   private current?: string;
-  private slowPaused = false;
+  /** List loading is paused; these pages were open then. A click, or a title opened elsewhere, resumes it. */
+  private pausedOn?: Array<string | undefined>;
   private nextSlowAt = 0;
   private waitingSlow = false;
   private running = false;
@@ -57,6 +58,7 @@ export class LookupQueue {
     this.wanted.set(tabId, wanted);
     await this.restored;
     for (const key of titles.map(jobKey)) if (this.failed.get(key)?.includes(url) === false) this.failed.delete(key);
+    if (titles.some(isOpened) && this.pausedOn?.includes(url) === false) this.pausedOn = undefined;
     await this.saveStopped();
     await this.publish(tabId);
     void this.pump();
@@ -71,6 +73,7 @@ export class LookupQueue {
     if (!left) return;
     this.wanted.delete(tabId);
     for (const key of left.titles.map(jobKey)) if (!this.pagesShowing(key).length) this.failed.delete(key);
+    if (!this.openPages().includes(left.url)) this.pausedOn = this.pausedOn?.filter((url) => url !== left.url);
     void this.saveStopped();
     void this.pump();
   }
@@ -80,7 +83,7 @@ export class LookupQueue {
     await this.restored;
     const key = jobKey(title);
     this.failed.delete(key);
-    this.slowPaused = false;
+    this.pausedOn = undefined;
     await this.saveStopped();
     if (this.current !== key) this.clicked.set(key, title);
     await this.publishAll();
@@ -90,7 +93,7 @@ export class LookupQueue {
   /** Losing the ČSFD tab means "stop", also between two titles. With nothing left to load it means nothing. */
   tabLost(): void {
     if (!this.running && !this.waitingSlow) return;
-    this.slowPaused = true;
+    this.pausedOn = this.openPages();
     void this.saveStopped();
     void this.publishAll();
     void this.pump();
@@ -131,7 +134,7 @@ export class LookupQueue {
       for (const title of titles) {
         const key = jobKey(title);
         const opened = isOpened(title);
-        if (this.failed.has(key) || (!opened && (title.pageRole === "primary" || this.slowPaused))) continue;
+        if (this.failed.has(key) || (!opened && (title.pageRole === "primary" || this.pausedOn))) continue;
         if ((await this.options.store.cached(title)).settled) continue;
         if (health && health.retryAt > Date.now()) { backingOff = true; continue; }
         if (opened) return { key, title, clicked: false, slow: false };
@@ -150,15 +153,13 @@ export class LookupQueue {
   private async run({ key, title, clicked, slow }: Job): Promise<void> {
     this.clicked.delete(key);
     this.current = key;
-    // Cleared before the lookup, so that losing the tab during it still pauses the list.
-    if (!slow) this.slowPaused = false;
     await this.publishAll();
     try {
       await this.options.resolve(title, clicked);
       await this.options.session.remove([HEALTH_KEY]);
     } catch (error) {
       if (error instanceof CsfdTabClosed || error instanceof CsfdUnexpectedPage) this.failed.set(key, this.pagesShowing(key));
-      if (error instanceof CsfdTabClosed) this.slowPaused = true;
+      if (error instanceof CsfdTabClosed) this.pausedOn = this.openPages();
       else await this.backOff(error);
     } finally {
       this.current = undefined;
@@ -168,19 +169,21 @@ export class LookupQueue {
     }
   }
 
+  private openPages(): Array<string | undefined> { return [...this.wanted.values()].map(({ url }) => url); }
+
   private pagesShowing(key: string): Array<string | undefined> {
     return [...this.wanted.values()].filter(({ titles }) => titles.some((title) => jobKey(title) === key)).map(({ url }) => url);
   }
 
   /** The service worker can stop at any time, but what the user stopped has to stay stopped. */
   private saveStopped(): Promise<void> {
-    return this.options.session.set({ [STOPPED_KEY]: { paused: this.slowPaused, failed: [...this.failed] } satisfies Stopped });
+    return this.options.session.set({ [STOPPED_KEY]: { pausedOn: this.pausedOn, failed: [...this.failed] } satisfies Stopped });
   }
 
   private async restoreStopped(): Promise<void> {
     const stopped = (await this.options.session.get([STOPPED_KEY]))[STOPPED_KEY] as Stopped | undefined;
     if (!stopped) return;
-    this.slowPaused = stopped.paused;
+    this.pausedOn = stopped.pausedOn;
     this.failed = new Map(stopped.failed);
   }
 
@@ -222,6 +225,6 @@ export class LookupQueue {
     if (settled) return found ? "ready" : "missing";
     if (this.failed.has(key) || (down && (isOpened(title) || title.pageRole !== "primary"))) return "unavailable";
     if (title.pageRole === "primary") return title.titlePage ? "loading" : "idle";
-    return this.slowPaused ? "idle" : "queued";
+    return this.pausedOn ? "idle" : "queued";
   }
 }

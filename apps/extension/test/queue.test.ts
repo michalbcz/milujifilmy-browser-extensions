@@ -163,6 +163,31 @@ describe("lookup queue", () => {
     expect(visited.asked).toEqual(["A"]);
   });
 
+  it("resumes the list when a title is opened, even one with a cached rating, but not on a resend", async () => {
+    const session = memoryArea();
+    const { queue, resolve } = setup(session);
+    const known = opened("Známý"); const b = detected("B");
+    resolve.mockRejectedValueOnce(new CsfdTabClosed("x"));
+    await queue.show(1, [detected("A")], "list"); await pass(1_000);
+
+    const restarted = setup(session);
+    await restarted.save(known);
+    await restarted.queue.show(1, [b], "list"); await pass(SLOW_GAP_MS);
+    expect(restarted.asked).toEqual([]);
+    await restarted.queue.show(1, [known, b], "film"); await pass(SLOW_GAP_MS);
+    expect(restarted.asked).toEqual(["B"]);
+
+    // Paused on the title page itself: its resends change nothing, coming back to it does.
+    const c = detected("C"); const d = detected("D");
+    await restarted.queue.show(1, [known, c, d], "film"); await pass(1_000);
+    restarted.queue.tabLost();
+    await restarted.queue.show(1, [known, c, d], "film"); await pass(SLOW_GAP_MS * 2);
+    expect(restarted.asked).toEqual(["B", "C"]);
+    restarted.queue.forget(1);
+    await restarted.queue.show(1, [known, d], "film"); await pass(SLOW_GAP_MS);
+    expect(restarted.asked).toEqual(["B", "C", "D"]);
+  });
+
   it("does not retry an unreadable title because two pages show it", async () => {
     const { queue, resolve } = setup();
     resolve.mockRejectedValue(new CsfdUnexpectedPage());
