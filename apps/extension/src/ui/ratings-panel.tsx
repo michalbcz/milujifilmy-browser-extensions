@@ -51,7 +51,7 @@ function TitleCard({ title, state, primary, onRefresh, onLoad }: { title: Detect
       {rating && <small>Aktualizováno {new Date(rating.fetchedAt).toLocaleString("cs-CZ")}</small>}
       {match.uncertain && <small className="warning">Možná chybná shoda: {match.candidate.canonicalTitle} {match.candidate.year ?? ""}</small>}
     </div> : <p className="missing">ČSFD: {STATUS[status]}</p>}
-    {!match && status !== "loading" && <button aria-label={`Načíst hodnocení: ${title.title}`} onClick={() => onLoad(title)}>{status === "queued" || status === "idle" ? "Načíst hned" : "Zkusit znovu"}</button>}
+    {(status === "unavailable" || (!match && status !== "loading")) && <button aria-label={`Načíst hodnocení: ${title.title}`} onClick={() => onLoad(title)}>{status === "queued" || status === "idle" ? "Načíst hned" : "Zkusit znovu"}</button>}
     <details><summary>Změnit shodu</summary>
       {candidates.map((candidate) => <button disabled={saving} className="candidate" key={candidate.sourceId} onClick={() => void save(candidate)}>Potvrdit: {candidate.canonicalTitle} {candidate.year ?? ""}</button>)}
       <form onSubmit={(event) => { event.preventDefault(); void save(); }}><label>Odkaz na ČSFD<input aria-label={`ČSFD odkaz pro ${title.title}`} type="url" placeholder="https://www.csfd.cz/film/…" required value={url} onChange={(event) => setUrl(event.target.value)} /></label><button disabled={saving}>{saving ? "Ukládám…" : "Použít odkaz"}</button></form>

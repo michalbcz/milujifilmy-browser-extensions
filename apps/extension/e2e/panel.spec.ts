@@ -151,6 +151,29 @@ test("denied access is reported as unavailable and a click retries; the user's o
   });
 });
 
+test("an old rating stays visible when its refresh fails, and can be retried", async () => {
+  await start(async (page, csfd, context, pages) => {
+    pages["/porady/32437-x/"] = titlePage("Strach nad městem");
+    await page.goto("https://www.ceskatelevize.cz/porady/32437-x/");
+    const { panel, primary } = ui(page);
+    await expect(primary).toContainText("76 %", { timeout: 15_000 });
+    await context.serviceWorkers()[0]!.evaluate(async () => {
+      const { local } = (globalThis as any).chrome.storage;
+      const { "detail:32437": detail } = await local.get("detail:32437");
+      await local.set({ "detail:32437": { ...detail, at: 0 } });
+    });
+    csfd.denied = true;
+    await page.reload();
+    await expect(panel.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+    await expect(primary).toContainText("76 %");
+    csfd.denied = false;
+    await primary.getByRole("button", { name: /Načíst hodnocení/ }).click({ timeout: 5_000 });
+    await expect(panel.getByRole("alert")).toHaveCount(0, { timeout: 15_000 });
+    await expect(primary).toContainText("76 %");
+    await expect(primary.getByRole("button", { name: /Načíst hodnocení/ })).toHaveCount(0);
+  });
+});
+
 test("a ČSFD tab the user switches to is theirs, even after switching back", async () => {
   await start(async (page, csfd, context, pages) => {
     csfd.hang = true;
