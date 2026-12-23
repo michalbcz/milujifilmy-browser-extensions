@@ -14,6 +14,7 @@ export class CsfdUnavailable extends Error {}
 export class CsfdUnexpectedPage extends CsfdUnavailable {
   constructor() { super("ČSFD vrátilo nečekanou stránku."); }
 }
+/** We no longer have our tab: the user closed it or took it over. */
 export class CsfdTabClosed extends Error {}
 
 const TAB_KEY = "csfd-tab";
@@ -57,10 +58,15 @@ export class CsfdReader {
     if (target === this.pending.target) this.pending.resolve(page);
   }
 
-  async removed(tabId: number): Promise<void> {
+  removed(tabId: number): Promise<void> { return this.lose(tabId, "Karta s ČSFD byla zavřena."); }
+
+  /** A tab the user switches to is theirs from then on, even if they switch back. */
+  activated(tabId: number): Promise<void> { return this.lose(tabId, "Kartu s ČSFD jste převzali."); }
+
+  private async lose(tabId: number, reason: string): Promise<void> {
     if (!await this.owns(tabId)) return;
     await this.session.remove([TAB_KEY]);
-    this.pending?.reject(new CsfdTabClosed("Karta s ČSFD byla zavřena."));
+    this.pending?.reject(new CsfdTabClosed(reason));
   }
 
   /** Closes the tab, unless the user has taken it over. */

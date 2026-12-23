@@ -81,6 +81,7 @@ export default defineBackground(() => {
       void browser.tabs.sendMessage(tabId, { type: "navigation" }).catch(() => undefined);
     });
   });
+  browser.tabs.onActivated.addListener(({ tabId }) => void reader.activated(tabId));
   browser.tabs.onRemoved.addListener((tabId) => {
     void reader.removed(tabId);
     queue.forget(tabId);

@@ -30,7 +30,7 @@ Rules that are easy to miss:
 - List cards guess their type. An exact name of another type is accepted there, but marked uncertain. An opened title is strict only if its page or address states the type.
 - Without a year, several identical names are marked uncertain.
 - Timeouts, denials and unexpected pages are "unavailable", never "not found". They back off from 30 s up to 1 h; a click may retry.
-- If the user closes the ČSFD tab, slow loading pauses until a click or a new opened title.
+- If the user closes the ČSFD tab or switches to it, slow loading pauses until a click or a new opened title.
 - The page resends its wanted titles every 20 s while something is pending, so the queue survives service-worker shutdown.
 
 ## Steps

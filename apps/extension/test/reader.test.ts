@@ -56,6 +56,24 @@ describe("ČSFD tab reader", () => {
     await vi.advanceTimersByTimeAsync(1_500); open.delete(11); await reader.removed(11); await closed;
   });
 
+  it("gives the tab up for good once the user switches to it, even during a read", async () => {
+    const { reader, tabs } = setup();
+    const read = expect(reader.search("A")).rejects.toThrow(CsfdTabClosed);
+    await settle();
+    await reader.activated(99);
+    expect(await reader.owns(11)).toBe(true);
+    await reader.activated(11);
+    await read;
+    // The user has already switched back, so the tab is inactive again.
+    expect(await reader.owns(11)).toBe(false);
+    await reader.close();
+    expect(tabs.remove).not.toHaveBeenCalled();
+    void reader.search("B").catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(tabs.create).toHaveBeenCalledTimes(2);
+    expect(tabs.update).not.toHaveBeenCalledWith(11, expect.objectContaining({ url: expect.anything() }));
+  });
+
   it("finds its tab again after a service-worker restart", async () => {
     const { reader, tabs, session } = setup();
     void reader.search("A").catch(() => undefined); await settle();

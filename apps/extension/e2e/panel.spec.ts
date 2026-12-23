@@ -151,6 +151,32 @@ test("denied access is reported as unavailable and a click retries; the user's o
   });
 });
 
+test("a ČSFD tab the user switches to is theirs, even after switching back", async () => {
+  await start(async (page, csfd, context, pages) => {
+    csfd.hang = true;
+    pages["/porady/32437-x/"] = titlePage("Strach nad městem");
+    await page.goto("https://www.ceskatelevize.cz/porady/32437-x/");
+    const { primary } = ui(page);
+    await expect.poll(() => csfdTabs(context).length, { timeout: 10_000 }).toBe(1);
+    const taken = csfdTabs(context)[0]!;
+    await context.serviceWorkers()[0]!.evaluate(async () => {
+      const { tabs } = (globalThis as any).chrome;
+      const [before] = await tabs.query({ active: true });
+      const [csfdTab] = await tabs.query({ url: "https://www.csfd.cz/*" });
+      await tabs.update(csfdTab.id, { active: true });
+      await tabs.update(before.id, { active: true });
+    });
+    await expect(primary).toContainText("nedostupné");
+    csfd.hang = false;
+    // The user browses on in that tab: the extension must neither read, navigate nor close it.
+    await taken.goto("https://www.csfd.cz/film/32437-x/prehled/");
+    await primary.getByRole("button", { name: /Načíst hodnocení/ }).click();
+    await expect(primary).toContainText("76 %", { timeout: 15_000 });
+    await expect.poll(() => csfdTabs(context).length, { timeout: 10_000 }).toBe(1);
+    expect(taken.isClosed()).toBe(false);
+  });
+});
+
 test("closing the ČSFD tab stops automatic loading; a pasted link corrects the match", async () => {
   await start(async (page, csfd, context, pages) => {
     csfd.hang = true;
