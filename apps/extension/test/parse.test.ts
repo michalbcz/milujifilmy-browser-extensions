@@ -33,6 +33,9 @@ describe("ČSFD pages", () => {
   it("recognizes denial, and does not mistake an unexpected page for no results", () => {
     expect(read("<h1>Jejda!</h1>Přístup zamítnut: kód chyby 123.", SEARCH).page).toEqual({ type: "denied" });
     expect(read('<script id="anubis_version" type="application/json">"v1"</script><h1>Oh noes!</h1>', SEARCH).page).toEqual({ type: "denied" });
+    const metadata = '<script type="application/ld+json">{"@type":"WebSite","name":"ČSFD"}</script>';
+    expect(read(`${metadata}<h1>Přístup zamítnut</h1>`, SEARCH).page).toEqual({ type: "denied" });
+    expect(read(`${metadata}<h1>Chyba serveru</h1>`, SEARCH).page).toEqual({ type: "unknown" });
     expect(read("<h1>500</h1>", SEARCH).page).toEqual({ type: "unknown" });
     expect(read('<div class="search-results"></div>', SEARCH).page).toEqual({ type: "search", links: [] });
   });

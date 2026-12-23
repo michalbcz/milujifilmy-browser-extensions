@@ -82,8 +82,8 @@ function readPage(document: Document, url: string, target: string | undefined): 
     const ref = filmRef(url);
     const candidate = ref && parseDetail(document, ref);
     if (candidate) return { type: "detail", candidate };
-    // Without this marker an unexpected page would look like "nothing found".
-    if (target?.startsWith("search:") && document.querySelector("[class*='search-results'], script[type='application/ld+json'], #films, #series")) {
+    // Only real search markup counts; otherwise an error page would be remembered as "nothing found".
+    if (target?.startsWith("search:") && document.querySelector("[class*='search-results'], #films, #series")) {
       return { type: "search", links: parseSearch(document) };
     }
   }
