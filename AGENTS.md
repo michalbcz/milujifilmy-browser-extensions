@@ -2,7 +2,7 @@
 
 ## Scope and working conventions
 
-- Personal, non-commercial Chrome/Edge MV3 extension with a local Docker backend. Czech is the primary UI language. Firefox/Safari, store publication, and commercial distribution are outside v1 unless explicitly requested.
+- Personal, non-commercial extension with a local Docker backend: MV3 for Chrome/Edge/Brave, MV2 for Firefox/Zen/Safari. Czech is the primary UI language. Actual store submission and commercial distribution need an explicit request.
 - Read [README.md](README.md) for user setup and deployment. Treat current source and fresh command output as authoritative over old task summaries.
 - Check `git status --short` first, preserve unrelated user changes, and keep edits scoped. Do not commit, push, publish, or reinstall the user's extension unless requested.
 - Use the pnpm version declared in `package.json`; do not introduce npm/yarn lockfiles. Keep `pnpm-lock.yaml` updated with dependency changes.
@@ -41,6 +41,7 @@ The contracts package exports generated JavaScript, and extension TypeScript con
 - `just backend-down` / `docker compose down`: stop the backend without deleting local data.
 - `pnpm --filter @milujufilmy/extension exec playwright install chromium`: install the isolated E2E browser when needed.
 - `just test-e2e`: build the extension and run browser tests; on a fresh checkout, build contracts first. Without `just`, run the extension's `build` and then `test:e2e` scripts via `pnpm --filter @milujufilmy/extension`.
+- `just test-e2e-firefox` / `pnpm test:e2e:firefox`: smoke test in an installed Firefox with fixture data; port 47321 must be free. Override the binary with `FIREFOX_BIN`.
 - `MILUJU_FILMY_LIVE_E2E=1 pnpm --filter @milujufilmy/extension test:e2e`: opt-in real-site test. Requires a current extension build, running backend, `data/pairing-token.txt`, external network access, and an IMDb snapshot for IMDb assertions.
 
 ## Verification
@@ -70,6 +71,7 @@ The contracts package exports generated JavaScript, and extension TypeScript con
 - Prioritize the primary title, then visible related cards, with API batches no larger than 25. Ignore late responses for obsolete tab/page generations and clean up observers and old badges.
 - Keep styles isolated in Shadow DOM. The automatic panel is embedded in the page; do not depend on gesture-restricted native side-panel opening for automatic display.
 - Preserve hide/show state per tab session, URL/SPA refresh, the prominent primary-title section, and “Další nalezené filmy na stránce”. Hide the panel and badges during player fullscreen without disturbing playback controls.
-- Production unpacked output is `apps/extension/.output/chrome-mv3`; development output is `apps/extension/.output/chrome-mv3-dev`. Edit source, never generated output.
+- Firefox and Safari builds (`pnpm build:firefox`, `pnpm build:safari`) go to `.output/firefox-mv2` and `.output/safari-mv2`. Keep per-browser differences in `wxt.config.ts` and `src/panel-actions.ts`; keep ports out of non-Chromium match patterns (Firefox rejects them; Safari support is undocumented).
+- Production Chromium unpacked output is `apps/extension/.output/chrome-mv3`; `pnpm dev` overwrites the same directory, so rebuild before packaging or testing a production build. Edit source, never generated output.
 - A new build does not itself reload an installed extension. Reload it through an allowed mechanism and refresh provider tabs; if browser automation denies an action, explain the specific blocker and request the minimal manual step rather than bypassing it or claiming deployment succeeded.
 - Reinstalling after removal requires pairing again. Refer the user to the local token file instead of sending its contents in chat. Keep test screenshots and reports in ignored output directories.

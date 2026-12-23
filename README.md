@@ -1,16 +1,21 @@
 # MilujuFilmy
 
-Osobní, nekomerční rozšíření pro Chrome a Edge. Na Netflixu, HBO Max, Disney+, Prime Video, Oneplay, prima+, iVysílání a Stream.cz rozpozná otevřený titul a viditelné karty. Panel hodnocení se otevře automaticky přímo na stránce; hlavní titul je zvýrazněný a ostatní jsou pod „Další nalezené filmy na stránce“.
+Osobní, nekomerční rozšíření pro Chrome, Edge, Brave, Firefox, Zen a Safari. Na Netflixu, HBO Max, Disney+, Prime Video, Oneplay, prima+, iVysílání a Stream.cz rozpozná otevřený titul a viditelné karty. Panel hodnocení se otevře automaticky přímo na stránce; hlavní titul je zvýrazněný a ostatní jsou pod „Další nalezené filmy na stránce“.
 
-Panel zavřete křížkem. Vrátíte ho tlačítkem „MilujuFilmy · hodnocení“ nebo ikonou rozšíření. Skrytí se pamatuje pro danou kartu během aktuální relace Chrome, včetně změny stránky. Při změně URL (i bez reloadu v SPA), zpět/vpřed a změně metadat se údaje obnoví. Ve fullscreenu se panel i odznaky skryjí. Nativní panel Chrome má stejné zobrazení a sleduje aktivní kartu; automatické otevírání zajišťuje panel ve Shadow DOM, protože nativní `sidePanel.open()` vyžaduje uživatelské gesto.
+Panel zavřete křížkem. Vrátíte ho tlačítkem „MilujuFilmy · hodnocení“ nebo ikonou rozšíření. Skrytí se pamatuje pro danou kartu během aktuální relace Chrome, včetně změny stránky. Při změně URL (i bez reloadu v SPA), zpět/vpřed a změně metadat se údaje obnoví. Ve fullscreenu se panel i odznaky skryjí. Nativní postranní panel (Chrome, Firefox) má stejné zobrazení a sleduje aktivní kartu; automatické otevírání zajišťuje panel ve Shadow DOM, protože nativní `sidePanel.open()` vyžaduje uživatelské gesto.
+
+## Návody
+
+- [Sestavení a lokální používání](docs/lokalni-instalace.md) v Chrome, Brave, Firefoxu, Zen a Safari, včetně míry ověření jednotlivých prohlížečů.
+- [Balení a publikace v oficiálních obchodech](docs/publikace.md) pro vývojáře.
 
 ## Vývoj
 
 ### Požadavky
 
-- Node.js 22 nebo novější, Corepack a `pnpm`;
+- Node.js 22 nebo novější a `pnpm` ve verzi z `package.json` (`npm i -g pnpm@12.4.2`, nebo přes Corepack, pokud ho máte);
 - Docker Desktop pro lokální API;
-- Chrome nebo Edge v režimu vývojáře.
+- jeden z podporovaných prohlížečů.
 
 ### První spuštění
 
@@ -25,7 +30,7 @@ První start vytvoří `data/pairing-token.txt`. Otevřete rozšíření v prohl
 just dev
 ```
 
-`just dev` ponechte běžet. V Chrome přejděte na `chrome://extensions`, v Edge na `edge://extensions`, zapněte **Režim pro vývojáře** a zvolte **Načíst rozbalené**. Vyberte `apps/extension/.output/chrome-mv3-dev`.
+`just dev` ponechte běžet. V Chrome přejděte na `chrome://extensions`, v Edge na `edge://extensions`, zapněte **Režim pro vývojáře** a zvolte **Načíst rozbalené**. Vyberte `apps/extension/.output/chrome-mv3` (vývojový i produkční build používají stejnou složku).
 
 Při úpravě content scriptu, panelu nebo manifestu WXT výstup aktualizuje; na stránce rozšíření pak použijte tlačítko pro opětovné načtení rozšíření. Backend zastavíte příkazem:
 
@@ -55,19 +60,13 @@ MILUJU_FILMY_LIVE_E2E=1 pnpm --filter @milujufilmy/extension test:e2e
 
 ## Build a distribuce
 
-Produkční Chrome/Edge artefakt připravíte takto:
+| Cíl | Build | ZIP |
+| --- | --- | --- |
+| Chrome, Edge, Brave | `just build` | `just package` |
+| Firefox, Zen | `just build-firefox` | `just package-firefox` |
+| Safari | `just build-safari` | – |
 
-```sh
-just build
-just package
-shasum -a 256 apps/extension/.output/milujufilmyextension-*-chrome.zip
-```
-
-`just build` vytvoří rozbalené MV3 rozšíření v `apps/extension/.output/chrome-mv3`; `just package` navíc vytvoří verzovaný ZIP v `apps/extension/.output`.
-
-Rozšíření v1 není určeno pro Chrome Web Store ani Edge Add-ons. ZIP je distribuční artefakt pro důvěryhodné uživatele: předají se jim ZIP a SHA-256, ZIP rozbalí do vlastní složky a přes **Načíst rozbalené** načtou adresář `chrome-mv3`. Chrome ani Edge obvykle nedovolí instalovat lokální MV3 ZIP prostým otevřením souboru.
-
-Při propagaci vždy přiložte minimálně verzi, SHA-256, odkaz na tento návod a upozornění, že jde o osobní nekomerční nástroj vyžadující lokální Docker backend a párovací token. Token ani soubor `data/` nikdy nedistribuujte.
+Výstupy jsou v `apps/extension/.output`. Postup publikace, podpisu a podmínky pro obchody popisuje [docs/publikace.md](docs/publikace.md). Token ani složku `data/` nikdy nedistribuujte.
 
 ## Jak to funguje
 
@@ -85,7 +84,7 @@ Pro ruční aktualizaci IMDb zavolejte autorizovaný endpoint `POST /v1/imdb/syn
 
 ## Omezení v1
 
-Adaptéry mají obecné veřejné DOM selektory a izolují chybu konkrétní služby. HTML konkrétní videotéky se proto může změnit; před běžným používáním je nutné udělat plánované ruční UAT na přihlášených účtech (3 filmy, 3 seriály a 2 epizody na službu). Firefox/Safari, store publikace a další lokální ratingové zdroje nejsou součástí této verze.
+Adaptéry mají obecné veřejné DOM selektory a izolují chybu konkrétní služby. HTML konkrétní videotéky se proto může změnit; před běžným používáním je nutné udělat plánované ruční UAT na přihlášených účtech (3 filmy, 3 seriály a 2 epizody na službu). Rozšíření zatím není publikované v žádném obchodě. Další lokální ratingové zdroje nejsou součástí této verze.
 
 IMDb data jsou určena pouze pro osobní nekomerční použití; zdrojové odkazy v panelu vedou na IMDb a ČSFD. Respektujte prosím [IMDb usage rules](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX) a [ČSFD robots.txt](https://www.csfd.cz/robots.txt).
 

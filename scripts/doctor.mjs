@@ -97,7 +97,7 @@ if (pnpmVer) {
     name: 'pnpm',
     status: 'fail',
     message: 'pnpm is not found in PATH',
-    details: 'Enable corepack (`corepack enable && corepack prepare pnpm@12.4.2 --activate`) or install via `npm i -g pnpm`.',
+    details: 'Install via `npm i -g pnpm@12.4.2`, or with Corepack: `corepack enable && corepack prepare pnpm@12.4.2 --activate`.',
     required: true,
   });
 }
@@ -168,13 +168,17 @@ if (composeVer) {
   });
 }
 
-// 7. Supported Browser (Chrome or Edge in developer mode)
+// 7. Supported browsers
 function findBrowsers() {
   const found = [];
   if (process.platform === 'darwin') {
     if (fs.existsSync('/Applications/Google Chrome.app')) found.push('Google Chrome');
     if (fs.existsSync('/Applications/Microsoft Edge.app')) found.push('Microsoft Edge');
     if (fs.existsSync('/Applications/Chromium.app')) found.push('Chromium');
+    if (fs.existsSync('/Applications/Brave Browser.app')) found.push('Brave');
+    if (fs.existsSync('/Applications/Firefox.app')) found.push('Firefox');
+    if (fs.existsSync('/Applications/Zen.app') || fs.existsSync('/Applications/Zen Browser.app')) found.push('Zen');
+    if (fs.existsSync('/Applications/Safari.app')) found.push('Safari');
   } else if (process.platform === 'win32') {
     const prefixes = [
       process.env.LOCALAPPDATA,
@@ -189,6 +193,15 @@ function findBrowsers() {
       if (fs.existsSync(path.join(prefix, 'Microsoft', 'Edge', 'Application', 'msedge.exe'))) {
         found.push('Microsoft Edge');
       }
+      if (fs.existsSync(path.join(prefix, 'BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'))) {
+        found.push('Brave');
+      }
+      if (fs.existsSync(path.join(prefix, 'Mozilla Firefox', 'firefox.exe'))) {
+        found.push('Firefox');
+      }
+      if (fs.existsSync(path.join(prefix, 'Zen Browser', 'zen.exe'))) {
+        found.push('Zen');
+      }
     }
   } else {
     // Linux
@@ -199,6 +212,9 @@ function findBrowsers() {
       ['microsoft-edge-stable', 'Microsoft Edge'],
       ['chromium', 'Chromium'],
       ['chromium-browser', 'Chromium'],
+      ['brave-browser', 'Brave'],
+      ['firefox', 'Firefox'],
+      ['zen-browser', 'Zen'],
     ];
     for (const [bin, label] of candidates) {
       if (commandExists(bin) && !found.includes(label)) {
@@ -220,8 +236,8 @@ if (browsers.length > 0) {
   record({
     name: 'Browser',
     status: 'warn',
-    message: 'No Chrome or Edge browser detected in standard locations',
-    details: 'MilujuFilmy extension requires Chrome or Edge with Developer Mode enabled.',
+    message: 'No supported browser detected in standard locations',
+    details: 'See docs/lokalni-instalace.md for Chrome, Edge, Brave, Firefox, Zen and Safari.',
     required: false,
   });
 }
