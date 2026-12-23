@@ -28,6 +28,7 @@ Rules that are easy to miss:
 
 - A page only counts as an opened title with title metadata (JSON-LD) or a detail-style URL. A home page never triggers a lookup by itself.
 - List cards guess their type. An exact name of another type is accepted there, but marked uncertain. An opened title is strict only if its page or address states the type.
+- ČSFD lists films under their Czech names, so up to two results with another name are checked against the names on their film page.
 - Without a year, several identical names are marked uncertain.
 - Timeouts, denials and unexpected pages are "unavailable", never "not found". They back off from 30 s up to 1 h; a click may retry.
 - If the user closes the ČSFD tab or switches to it, slow loading pauses until a click or a new opened title.

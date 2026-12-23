@@ -41,8 +41,8 @@ export default defineBackground(() => {
   const local = browser.storage.local as unknown as StorageArea;
   const session = browser.storage.session as unknown as StorageArea;
   const store = new RatingStore(local);
-  const reader = new CsfdReader(browser.tabs, session);
-  const queue = new LookupQueue({
+  const reader: CsfdReader = new CsfdReader(browser.tabs, session, () => queue.tabLost());
+  const queue: LookupQueue = new LookupQueue({
     store, session, publish,
     resolve: (title, force) => resolveTitle(title, force, store, reader),
     idle: () => reader.close(),

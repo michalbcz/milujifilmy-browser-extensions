@@ -14,7 +14,8 @@ function setup() {
     remove: vi.fn(async (tabId: number) => { open.delete(tabId); }),
   };
   const session = memoryArea();
-  return { open, tabs, session, reader: new CsfdReader(tabs, session) };
+  const onLost = vi.fn();
+  return { open, tabs, session, onLost, reader: new CsfdReader(tabs, session, onLost) };
 }
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -54,6 +55,17 @@ describe("ČSFD tab reader", () => {
     await vi.advanceTimersByTimeAsync(32_000); await late;
     const closed = expect(reader.search("C")).rejects.toThrow(CsfdTabClosed);
     await vi.advanceTimersByTimeAsync(1_500); open.delete(11); await reader.removed(11); await closed;
+  });
+
+  it("notices a tab closed between two reads and does not open another one", async () => {
+    const { reader, tabs, open, onLost } = setup();
+    const first = reader.search("A"); await settle();
+    await reader.report(11, { target: "search:A", page: SEARCH }); await first;
+    const second = expect(reader.search("B")).rejects.toThrow(CsfdTabClosed);
+    await settle(); open.delete(11); await reader.removed(11); await second;
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(tabs.create).toHaveBeenCalledOnce();
+    expect(onLost).toHaveBeenCalledOnce();
   });
 
   it("gives the tab up for good once the user switches to it, even during a read", async () => {

@@ -11,7 +11,7 @@ export interface StorageArea {
 export const DAY = 86_400_000;
 const MISSING_TTL = DAY / 2;
 // Raise the version when matching changes, so old automatic matches are not replayed.
-const MATCH = "match:v1:";
+const MATCH = "match:v2:";
 const DETAIL = "detail:";
 const MANUAL = "manual:";
 

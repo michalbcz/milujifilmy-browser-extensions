@@ -35,6 +35,7 @@ export class LookupQueue {
   private current?: string;
   private slowPaused = false;
   private nextSlowAt = 0;
+  private waitingSlow = false;
   private running = false;
   private dirty = false;
   private timer?: ReturnType<typeof setTimeout>;
@@ -55,8 +56,7 @@ export class LookupQueue {
   urlOf(tabId: number): string | undefined { return this.wanted.get(tabId)?.url; }
 
   forget(tabId: number): void {
-    this.wanted.delete(tabId);
-    void this.pump();
+    if (this.wanted.delete(tabId)) void this.pump();
   }
 
   /** The user asked for this title: it goes first, even when ČSFD recently failed. */
@@ -69,6 +69,14 @@ export class LookupQueue {
     void this.pump();
   }
 
+  /** Losing the ČSFD tab means "stop", also between two titles. With nothing left to load it means nothing. */
+  tabLost(): void {
+    if (!this.running && !this.waitingSlow) return;
+    this.slowPaused = true;
+    void this.publishAll();
+    void this.pump();
+  }
+
   publishAll(): Promise<unknown> {
     return Promise.all([...this.wanted.keys()].map((tabId) => this.publish(tabId)));
   }
@@ -77,6 +85,7 @@ export class LookupQueue {
     if (this.running) { this.dirty = true; return; }
     this.running = true;
     clearTimeout(this.timer);
+    this.waitingSlow = false;
     try {
       for (;;) {
         this.dirty = false;
@@ -114,17 +123,19 @@ export class LookupQueue {
     if (backingOff) return { waitMs: health!.retryAt - Date.now() };
     if (!slow[0]) return {};
     const waitMs = this.nextSlowAt - Date.now();
+    this.waitingSlow = waitMs > 0;
     return waitMs > 0 ? { waitMs } : slow[0];
   }
 
   private async run({ key, title, clicked, slow }: Job): Promise<void> {
     this.clicked.delete(key);
     this.current = key;
+    // Cleared before the lookup, so that losing the tab during it still pauses the list.
+    if (!slow) this.slowPaused = false;
     await this.publishAll();
     try {
       await this.options.resolve(title, clicked);
       await this.options.session.remove([HEALTH_KEY]);
-      if (!slow) this.slowPaused = false;
     } catch (error) {
       if (error instanceof CsfdTabClosed || error instanceof CsfdUnexpectedPage) this.failed.add(key);
       if (error instanceof CsfdTabClosed) this.slowPaused = true;

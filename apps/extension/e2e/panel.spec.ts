@@ -177,6 +177,19 @@ test("a ČSFD tab the user switches to is theirs, even after switching back", as
   });
 });
 
+test("closing the ČSFD tab between two list titles stops the list", async () => {
+  await start(async (page, csfd, context, pages) => {
+    pages["/filmy/"] = html(`<main>${["Druhý film", "Třetí film"].map(card).join("")}</main>`);
+    await page.goto("https://www.ceskatelevize.cz/filmy/");
+    const { card: item } = ui(page);
+    await expect(item("Druhý film")).toContainText("62 %", { timeout: 15_000 });
+    await csfdTabs(context)[0]!.close();
+    await expect(item("Třetí film")).toContainText("zatím nenačteno");
+    await page.waitForTimeout(11_000);
+    expect(csfd.requests).not.toContain("Třetí film");
+  });
+});
+
 test("closing the ČSFD tab stops automatic loading; a pasted link corrects the match", async () => {
   await start(async (page, csfd, context, pages) => {
     csfd.hang = true;

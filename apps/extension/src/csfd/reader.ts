@@ -30,7 +30,9 @@ export class CsfdReader {
   private opening?: Promise<unknown>;
   private nextAt = 0;
 
-  constructor(private readonly tabs: TabsApi, private readonly session: StorageArea) {}
+  constructor(private readonly tabs: TabsApi, private readonly session: StorageArea,
+    /** Our tab was closed or taken over, possibly between two reads. */
+    private readonly onLost: () => void = () => undefined) {}
 
   async search(title: string): Promise<SearchLink[]> {
     const page = await this.read(searchUrl(title));
@@ -67,6 +69,7 @@ export class CsfdReader {
     if (!await this.owns(tabId)) return;
     await this.session.remove([TAB_KEY]);
     this.pending?.reject(new CsfdTabClosed(reason));
+    this.onLost();
   }
 
   /** Closes the tab, unless the user has taken it over. */
@@ -84,16 +87,17 @@ export class CsfdReader {
   }
 
   private async readNow(url: string): Promise<CsfdPage> {
-    const delay = this.nextAt - Date.now();
-    if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
     let timer: ReturnType<typeof setTimeout> | undefined;
     const answer = new Promise<CsfdPage>((resolve, reject) => {
       this.pending = { target: targetOf(url)!, resolve, reject };
-      timer = setTimeout(() => reject(new CsfdUnavailable("ČSFD neodpovědělo včas.")), TIMEOUT_MS);
     });
     // Navigation can fail first, which would leave this rejection unhandled.
     answer.catch(() => undefined);
     try {
+      // Already pending here, so losing the tab during the gap cancels the read as well.
+      const delay = this.nextAt - Date.now();
+      if (delay > 0) await Promise.race([answer, new Promise((resolve) => setTimeout(resolve, delay))]);
+      timer = setTimeout(() => this.pending?.reject(new CsfdUnavailable("ČSFD neodpovědělo včas.")), TIMEOUT_MS);
       this.opening = this.navigate(url);
       await this.opening;
       return await answer;

@@ -124,6 +124,23 @@ describe("lookup queue", () => {
     expect(asked).toEqual(["B", "C"]);
   });
 
+  it("also stops when the tab is lost between two titles, but not when nothing is waiting", async () => {
+    const { queue, asked, status } = setup();
+    await queue.show(1, [detected("A"), detected("B")]); await pass(1_000);
+    queue.tabLost(); await pass(SLOW_GAP_MS * 3);
+    expect(asked).toEqual(["A"]); expect(status("B")).toBe("idle");
+    // Closing a tab also reaches the queue as `forget`, and the loss can arrive while it is choosing work.
+    const busy = setup();
+    await busy.queue.show(1, [detected("A"), detected("B")]); await pass(1_000);
+    busy.queue.forget(99); void busy.queue.pump(); busy.queue.tabLost(); await pass(SLOW_GAP_MS * 3);
+    expect(busy.asked).toEqual(["A"]);
+    const other = setup();
+    await other.queue.show(1, [detected("A")]); await pass(1_000);
+    other.queue.tabLost();
+    await other.queue.show(1, [detected("C")]); await pass(SLOW_GAP_MS);
+    expect(other.asked).toEqual(["A", "C"]);
+  });
+
   it("closes the ČSFD tab only after the work is done", async () => {
     const { queue, idle } = setup();
     await queue.show(1, [detected("A"), detected("B")]); await pass(SLOW_GAP_MS - 1);
