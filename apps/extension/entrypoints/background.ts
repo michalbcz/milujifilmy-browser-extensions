@@ -1,6 +1,7 @@
 import type { DetectedTitle, RatingCandidate } from "@milujufilmy/contracts";
 import { browser } from "wxt/browser";
 import { lookupBatch, saveOverride, saveCsfdUrl } from "../src/api.js";
+import { handleActionClick, type PanelApis } from "../src/panel-actions.js";
 import { LatestRequests, resolveRequestedTabId, tabStateStorageKey, type TabState } from "../src/tab-state.js";
 
 const tabs = new Map<number, TabState>();
@@ -23,18 +24,25 @@ async function writeTabState(tabId: number, state: TabState): Promise<void> {
   }
 }
 
-async function openPanel(tabId: number): Promise<void> {
-  const api = (globalThis as unknown as { chrome?: { sidePanel?: { open: (options: { tabId: number }) => Promise<void> } } }).chrome?.sidePanel;
-  if (api) await api.open({ tabId });
+type PanelGlobals = {
+  chrome?: { sidePanel?: PanelApis["sidePanel"] };
+  browser?: { sidebarAction?: PanelApis["sidebarAction"] };
+};
+
+function panelApis(): PanelApis {
+  const globals = globalThis as unknown as PanelGlobals;
+  return {
+    sendToggle: (tabId) => browser.tabs.sendMessage(tabId, { type: "toggle-panel" }),
+    sidePanel: globals.chrome?.sidePanel,
+    sidebarAction: globals.browser?.sidebarAction,
+    openOptions: () => browser.runtime.openOptionsPage(),
+  };
 }
 
 export default defineBackground(() => {
-  browser.action.onClicked.addListener(async (tab) => {
-    if (tab.id !== undefined) {
-      try { await browser.tabs.sendMessage(tab.id, { type: "toggle-panel" }); }
-      catch { await openPanel(tab.id); }
-    }
-  });
+  // Manifest V2 builds (Firefox, Safari) name this API `browserAction`.
+  const action = browser.action ?? browser.browserAction;
+  action.onClicked.addListener((tab) => handleActionClick(tab, panelApis()));
   browser.tabs.onUpdated.addListener((tabId, change) => {
     if (!change.url) return;
     requests.begin(tabId);
@@ -54,7 +62,7 @@ export default defineBackground(() => {
       if (typeof message.hidden === "boolean") await browser.storage.session.set({ [key]: message.hidden });
       return { hidden: Boolean((await browser.storage.session.get(key))[key]) };
     }
-    if (message?.type === "open-panel" && tabId !== undefined) return openPanel(tabId);
+    if (message?.type === "open-panel" && tabId !== undefined) return panelApis().sidePanel?.open({ tabId });
     if (message?.type === "tab-state") {
       const active = await browser.tabs.query({ active: true, lastFocusedWindow: true });
       const requestedTabId = resolveRequestedTabId(

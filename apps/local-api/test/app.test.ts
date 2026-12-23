@@ -42,6 +42,18 @@ describe("local API", () => {
     expect(response.json().results[0].candidates[0].sourceId).toBe("tt15398776");
   });
 
+  it.each(["chrome-extension://abc", "moz-extension://1f2e-3d4c", "safari-web-extension://ABCD-1234"])("allows the extension origin %s", async (origin) => {
+    const app = createApp({ token: "secret", lookup: async () => [] });
+    const response = await app.inject({ method: "OPTIONS", url: "/v1/lookup/batch", headers: { origin, "access-control-request-method": "POST" } });
+    expect(response.headers["access-control-allow-origin"]).toBe(origin);
+  });
+
+  it.each(["https://www.netflix.com", "http://127.0.0.1:47321", "https://moz-extension.example.com"])("refuses the web origin %s", async (origin) => {
+    const app = createApp({ token: "secret", lookup: async () => [] });
+    const response = await app.inject({ method: "OPTIONS", url: "/v1/lookup/batch", headers: { origin, "access-control-request-method": "POST" } });
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
   it("persists an authorized manual correction", async () => {
     let saved: { requestId: string; sourceId: string } | undefined;
     const app = createApp({

@@ -4,6 +4,7 @@ node_modules/
 
 # Generated builds and WXT/TypeScript state
 dist/
+milujufilmy-source.zip
 .output/
 .wxt/
 *.tsbuildinfo

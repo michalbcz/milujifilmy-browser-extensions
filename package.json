@@ -8,7 +8,14 @@
     "test": "pnpm --filter @milujufilmy/contracts build && pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "package": "pnpm --filter @milujufilmy/extension zip",
-    "doctor": "node scripts/doctor.mjs"
+    "doctor": "node scripts/doctor.mjs",
+    "build:firefox": "pnpm --filter @milujufilmy/contracts build && pnpm --filter @milujufilmy/extension build:firefox",
+    "build:safari": "pnpm --filter @milujufilmy/contracts build && pnpm --filter @milujufilmy/extension build:safari",
+    "dev:firefox": "pnpm --filter @milujufilmy/contracts build && pnpm --filter @milujufilmy/extension dev:firefox",
+    "package:firefox": "pnpm --filter @milujufilmy/contracts build && pnpm --filter @milujufilmy/extension zip:firefox",
+    "package:source": "git archive --format=zip --output=milujufilmy-source.zip HEAD",
+    "lint:firefox": "pnpm --filter @milujufilmy/extension lint:firefox",
+    "test:e2e:firefox": "pnpm --filter @milujufilmy/contracts build && pnpm --filter @milujufilmy/local-api build && pnpm --filter @milujufilmy/extension build:firefox && pnpm --filter @milujufilmy/extension test:e2e:firefox"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

@@ -16,7 +16,7 @@ export interface AppOptions {
 export function createApp(options: AppOptions) {
   const app = Fastify({ logger: true });
   void app.register(cors, {
-    origin: (origin, callback) => callback(null, !origin || /^(chrome-extension|extension):\/\//.test(origin)),
+    origin: (origin, callback) => callback(null, !origin || /^(chrome-extension|extension|moz-extension|safari-web-extension):\/\//.test(origin)),
     allowedHeaders: ["authorization", "content-type", "x-milujufilmy-client"],
   });
 

@@ -9,7 +9,13 @@
     "zip": "wxt zip",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build:firefox": "wxt build -b firefox",
+    "build:safari": "wxt build -b safari",
+    "dev:firefox": "wxt -b firefox",
+    "zip:firefox": "wxt zip -b firefox",
+    "lint:firefox": "npx --yes web-ext@8 lint --source-dir .output/firefox-mv2",
+    "test:e2e:firefox": "node e2e/firefox-smoke.mjs"
   },
   "dependencies": {
     "@milujufilmy/contracts": "workspace:*",
