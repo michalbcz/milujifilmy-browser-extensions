@@ -1,21 +1,26 @@
-import type { DetectedTitle, RatingCandidate } from "@milujufilmy/contracts";
+import type { DetectedTitle, RatingCandidate } from "./types.js";
+
+/** `idle` waits for a click, `queued` for its turn in slow loading. */
+export type TitleStatus = "ready" | "missing" | "loading" | "queued" | "idle" | "unavailable";
+
+export interface TitleResult {
+  requestId: string;
+  candidates: RatingCandidate[];
+  status: TitleStatus;
+}
+
 export interface TabState {
   titles: DetectedTitle[];
-  results: Array<{ requestId: string; candidates: RatingCandidate[]; warnings?: string[] }>;
+  results: TitleResult[];
   url?: string;
+  /** Titles on the page are still being recognized. */
   loading?: boolean;
   error?: string;
 }
 
-export class LatestRequests {
-  private ids = new Map<number, number>();
-  begin(tabId: number): number {
-    const id = (this.ids.get(tabId) ?? 0) + 1;
-    this.ids.set(tabId, id);
-    return id;
-  }
-  isCurrent(tabId: number, id: number) { return this.ids.get(tabId) === id; }
-  remove(tabId: number) { this.ids.delete(tabId); }
+/** While true, the page keeps resending its titles, so work survives a service-worker shutdown. */
+export function hasPendingWork(state: TabState): boolean {
+  return state.results.some(({ status }) => status === "loading" || status === "queued" || status === "unavailable");
 }
 
 export function tabStateStorageKey(tabId: number): string {

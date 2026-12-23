@@ -10,14 +10,13 @@
 | Zen | `firefox-mv2` | **neověřeno**, stejný build jako Firefox |
 | Safari | `safari-mv2` | **jen sestaveno**, v prohlížeči nespuštěno |
 
-Žádný z testů neprošel přihlášeným přehráváním na skutečných videotékách.
+Testy používají ukázkové stránky. Žádný neprošel přihlášeným přehráváním na skutečných videotékách ani proti skutečnému ČSFD.
 
 ## Společné kroky
 
 ### 1. Požadavky
 
 - Node.js 22+, `pnpm` 12.4.2 (`npm i -g pnpm@12.4.2`, nebo `corepack enable`, pokud Corepack máte);
-- Docker Desktop;
 - volitelně [`just`](https://just.systems). Bez něj použijte uvedené příkazy `pnpm`.
 
 ```sh
@@ -25,18 +24,7 @@ just doctor   # nebo: node scripts/doctor.mjs
 just setup    # nebo: pnpm install
 ```
 
-### 2. Backend
-
-```sh
-just backend-up   # nebo: docker compose up -d --build local-api
-curl http://127.0.0.1:47321/v1/health
-```
-
-Po aktualizaci repozitáře spusťte příkaz znovu, aby se obraz přestavěl. Starší obraz neznal původ rozšíření z Firefoxu a Safari.
-
-### 3. Párování
-
-První start backendu vytvoří `data/pairing-token.txt`. V rozšíření otevřete **Možnosti**, vložte obsah souboru a klikněte na **Uložit**. Párujete každý prohlížeč zvlášť. Token nikam neposílejte.
+### 2. Po instalaci
 
 Po instalaci i po každém novém načtení rozšíření **obnovte karty s videotékami**.
 
@@ -46,14 +34,13 @@ Po instalaci i po každém novém načtení rozšíření **obnovte karty s vide
 2. Otevřete `chrome://extensions` (Edge: `edge://extensions`).
 3. Zapněte **Režim pro vývojáře**.
 4. **Načíst rozbalené** → `apps/extension/.output/chrome-mv3`.
-5. **Možnosti** rozšíření najdete v jeho detailu → spárujte.
 
 Aktualizace: `just build`, na stránce rozšíření **Obnovit** (⟳), obnovit karty.
 Vývoj: `just dev` a načtěte stejnou složku. Vývojový build ji přepíše, takže před dalším běžným používáním spusťte znovu `just build`.
 
 ## Brave
 
-Stejný build a postup jako Chrome, adresa je `brave://extensions`. Pokud se hodnocení nenačtou, zkontrolujte v konzoli rozšíření, zda požadavek na `127.0.0.1` neblokují Brave Shields.
+Stejný build a postup jako Chrome, adresa je `brave://extensions`. Pokud se hodnocení nenačtou, zkontrolujte, zda se v běžné kartě otevře ČSFD a neblokují ho Brave Shields.
 
 ## Firefox
 
@@ -62,9 +49,8 @@ Stejný build a postup jako Chrome, adresa je `brave://extensions`. Pokud se hod
 1. `just build-firefox` (nebo `pnpm build:firefox`).
 2. Otevřete `about:debugging#/runtime/this-firefox`.
 3. **Načíst dočasný doplněk** (*Load Temporary Add-on*) → vyberte `apps/extension/.output/firefox-mv2/manifest.json`.
-4. V `about:addons` → MilujuFilmy → **Předvolby** vložte token.
 
-Dočasný doplněk **zmizí po ukončení Firefoxu**; po dalším načtení zkontrolujte, zda je token stále uložený.
+Dočasný doplněk **zmizí po ukončení Firefoxu**.
 
 Aktualizace: `just build-firefox`, v `about:debugging` **Znovu načíst**, obnovit karty.
 Vývoj s automatickým spuštěním Firefoxu: `just dev-firefox`. Přepisuje `.output/firefox-mv2`; před běžným používáním spusťte znovu `just build-firefox`.
@@ -80,7 +66,6 @@ Běžný (release) Firefox nainstaluje jen soubor XPI podepsaný Mozillou. Možn
 
 - Tlačítko rozšíření je v nabídce doplňků (ikona puzzle); můžete si ho připnout na lištu.
 - Na podporované videotéce tlačítko skrývá a zobrazuje panel ve stránce, jinde otevírá postranní panel Firefoxu.
-- Firefox neumí v oprávněních určit port, proto má rozšíření přístup k `http://127.0.0.1/*`. Požadavky posílá jen na port 47321.
 - Vyžadován je Firefox 140 nebo novější.
 
 ## Zen
@@ -92,7 +77,7 @@ Zen vychází z Firefoxu, použijte **build pro Firefox** a stejný postup s `ab
 
 ## Safari
 
-Podporovaný cíl je jen **macOS**: iPhone ani iPad nemají na svém `127.0.0.1` backend.
+Podporovaný cíl je jen **macOS**; iPhone ani iPad jsme nezkoušeli.
 
 ### Dočasné rozšíření (bez Xcode)
 
@@ -100,8 +85,7 @@ Podporovaný cíl je jen **macOS**: iPhone ani iPad nemají na svém `127.0.0.1`
 2. Safari → **Nastavení → Pokročilé** → zobrazit funkce pro webové vývojáře.
 3. Záložka **Vývojář**: povolte nepodepsaná rozšíření (*Allow unsigned extensions*).
 4. **Přidat dočasné rozšíření** (*Add Temporary Extension…*) → složka `apps/extension/.output/safari-mv2`.
-5. **Nastavení → Rozšíření** → MilujuFilmy zapněte a povolte přístup na videotéky a na `127.0.0.1`.
-6. Otevřete možnosti rozšíření a spárujte.
+5. **Nastavení → Rozšíření** → MilujuFilmy zapněte a povolte přístup na videotéky a na `www.csfd.cz`.
 
 Safari dočasné rozšíření odstraní po 24 hodinách nebo po ukončení a povolení nepodepsaných rozšíření se po ukončení vynuluje ([dokumentace Apple](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension)). Pokud vaše verze Safari tlačítko nemá, použijte Xcode.
 
@@ -121,13 +105,14 @@ Starší Xcode má nástroj pod názvem `safari-web-extension-converter`. V Xcod
 ### Omezení
 
 - Safari nemá postranní panel; používá se panel ve stránce. Mimo videotéky tlačítko otevře možnosti.
-- Komunikace s `http://127.0.0.1` ze Safari **není ověřená**. Pokud panel hlásí nedostupný backend, podívejte se do konzole pozadí rozšíření (nabídka Vývojář).
+- Čtení ČSFD z karty na pozadí v Safari **není ověřené**. Pokud panel hlásí nedostupné ČSFD, podívejte se do konzole pozadí rozšíření (nabídka Vývojář).
 
 ## Řešení potíží
 
 | Příznak | Postup |
 | --- | --- |
-| „Nejdřív vložte párovací token“ | Spárujte v Možnostech. |
-| „Párovací token není platný“ | Zkopírujte znovu `data/pairing-token.txt`. |
-| „Lokální backend není dostupný“ | `curl http://127.0.0.1:47321/v1/health`, případně `just backend-up`. |
+| „ČSFD odmítlo přístup“ nebo „neodpovědělo včas“ | Otevřete `https://www.csfd.cz/` v běžné kartě, dokončete případnou kontrolu a v panelu zvolte **Zkusit znovu**. |
+| Seznam se přestal načítat („zatím nenačteno“) | Zavřeli jste kartu s ČSFD. Klikněte na titul nebo **Načíst hned**. |
+| „ČSFD vrátilo nečekanou stránku“ | ČSFD zřejmě změnilo vzhled stránek; je potřeba upravit `apps/extension/src/csfd/parse.ts`. |
+| Špatný film | **Změnit shodu** → vložte odkaz na ČSFD. |
 | Panel se neobjeví | Obnovte kartu; zkontrolujte oprávnění rozšíření pro daný web. |

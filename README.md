@@ -1,6 +1,8 @@
 # MilujuFilmy
 
-Osobní, nekomerční rozšíření pro Chrome, Edge, Brave, Firefox, Zen a Safari. Na Netflixu, HBO Max, Disney+, Prime Video, Oneplay, prima+, iVysílání a Stream.cz rozpozná otevřený titul a viditelné karty. Panel hodnocení se otevře automaticky přímo na stránce; hlavní titul je zvýrazněný a ostatní jsou pod „Další nalezené filmy na stránce“.
+Osobní, nekomerční rozšíření pro Chrome, Edge, Brave, Firefox, Zen a Safari. Na Netflixu, HBO Max, Disney+, Prime Video, Oneplay, prima+, iVysílání a Stream.cz rozpozná otevřený titul a viditelné karty a ukáže k nim hodnocení z ČSFD. Nepotřebuje žádný server ani párování. Panel hodnocení se otevře automaticky přímo na stránce; hlavní titul je zvýrazněný a ostatní jsou pod „Další nalezené filmy na stránce“.
+
+**Kdy se co načítá:** otevřený titul hned. Na stránkách se seznamem se uložená hodnocení ukážou okamžitě a chybějící se načítají pomalu, jeden titul za 10 sekund. Kliknutím na odznak „ČSFD ↻“ na kartě (nebo na „Načíst hned“ v panelu) titul předběhne ostatní. Rozšíření si k tomu otevírá jednu vlastní kartu s ČSFD na pozadí a po dokončení ji zavře.
 
 Panel zavřete křížkem. Vrátíte ho tlačítkem „MilujuFilmy · hodnocení“ nebo ikonou rozšíření. Skrytí se pamatuje pro danou kartu během aktuální relace Chrome, včetně změny stránky. Při změně URL (i bez reloadu v SPA), zpět/vpřed a změně metadat se údaje obnoví. Ve fullscreenu se panel i odznaky skryjí. Nativní postranní panel (Chrome, Firefox) má stejné zobrazení a sleduje aktivní kartu; automatické otevírání zajišťuje panel ve Shadow DOM, protože nativní `sidePanel.open()` vyžaduje uživatelské gesto.
 
@@ -14,29 +16,18 @@ Panel zavřete křížkem. Vrátíte ho tlačítkem „MilujuFilmy · hodnocení
 ### Požadavky
 
 - Node.js 22 nebo novější a `pnpm` ve verzi z `package.json` (`npm i -g pnpm@12.4.2`, nebo přes Corepack, pokud ho máte);
-- Docker Desktop pro lokální API;
 - jeden z podporovaných prohlížečů.
 
 ### První spuštění
 
 ```sh
 just setup
-just backend-up
-```
-
-První start vytvoří `data/pairing-token.txt`. Otevřete rozšíření v prohlížeči a v jeho **Možnostech** token vložte. Poté spusťte vývojové rozšíření:
-
-```sh
 just dev
 ```
 
 `just dev` ponechte běžet. V Chrome přejděte na `chrome://extensions`, v Edge na `edge://extensions`, zapněte **Režim pro vývojáře** a zvolte **Načíst rozbalené**. Vyberte `apps/extension/.output/chrome-mv3` (vývojový i produkční build používají stejnou složku).
 
-Při úpravě content scriptu, panelu nebo manifestu WXT výstup aktualizuje; na stránce rozšíření pak použijte tlačítko pro opětovné načtení rozšíření. Backend zastavíte příkazem:
-
-```sh
-just backend-down
-```
+Při úpravě content scriptu, panelu nebo manifestu WXT výstup aktualizuje; na stránce rozšíření pak použijte tlačítko pro opětovné načtení rozšíření.
 
 ## Testování
 
@@ -48,15 +39,11 @@ just typecheck
 just test-e2e
 ```
 
-`just test` spustí validační kontrakty, backend i extension testy. `just typecheck` kontroluje TypeScript ve všech workspacích. Po změně adaptérů proveďte také ruční UAT na přihlášeném účtu: u každé služby alespoň 3 filmy, 3 seriály a 2 epizody, včetně navigace SPA a fullscreenu.
+`just test` spustí unit testy, `just typecheck` kontroluje TypeScript. Po změně adaptérů proveďte také ruční UAT na přihlášeném účtu: u každé služby alespoň 3 filmy, 3 seriály a 2 epizody, včetně navigace SPA a fullscreenu.
 
-Pro E2E nejprve nainstalujte testovací prohlížeč: `pnpm --filter @milujufilmy/extension exec playwright install chromium`. Test používá dočasný profil a fixture API: ověřuje automatické otevření, skrytí, zachování skrytí po reloadu, SPA navigaci během pomalé odpovědi, fullscreen a nedostupný backend. Živý test čtyř konkrétních titulů iVysílání spustíte proti běžícímu a napárovanému backendu:
+Pro E2E nejprve nainstalujte testovací prohlížeč: `pnpm --filter @milujufilmy/extension exec playwright install chromium`. Testy používají dočasný profil, místo ČSFD lokální HTTPS server s ukázkovými stránkami (vyžaduje `openssl`) a jiné adresy blokují, takže skutečné weby nekontaktují. Ověřují kontrolu prohlížeče na ČSFD, frontu na stránce se seznamem, kliknutí, odepřený přístup, zavření karty s ČSFD, ruční opravu, SPA navigaci a fullscreen.
 
-```sh
-MILUJU_FILMY_LIVE_E2E=1 pnpm --filter @milujufilmy/extension test:e2e
-```
-
-Živý test používá veřejné stránky Strážce zákona (2008), Helsinského syndromu, Strachu nad městem a Tohle bude bolet, načte lokální token bez vypsání a ukládá screenshoty do `apps/extension/test-results/`. Kontroluje také identitu ČSFD odkazu, aby stejně pojmenovaný film neprošel jen díky podobnému ratingu. Očekávané ratingy jsou kontrolní snapshot; při jejich skutečné změně ověřte zdroj před úpravou testu.
+Skutečné ČSFD automatické testy neověřují. Po změně čtení ČSFD zkuste ručně na iVysílání tituly Strážce zákona (2008, ČSFD 228849), Helsinský syndrom (1224558), Strach nad městem (32437) a Tohle bude bolet (1131100) a zkontrolujte, že odkaz vede na správné ID.
 
 ## Build a distribuce
 
@@ -66,26 +53,21 @@ MILUJU_FILMY_LIVE_E2E=1 pnpm --filter @milujufilmy/extension test:e2e
 | Firefox, Zen | `just build-firefox` | `just package-firefox` |
 | Safari | `just build-safari` | – |
 
-Výstupy jsou v `apps/extension/.output`. Postup publikace, podpisu a podmínky pro obchody popisuje [docs/publikace.md](docs/publikace.md). Token ani složku `data/` nikdy nedistribuujte.
+Výstupy jsou v `apps/extension/.output`. Postup publikace, podpisu a podmínky pro obchody popisuje [docs/publikace.md](docs/publikace.md).
 
 ## Jak to funguje
 
 - Content script pracuje výhradně s URL a veřejně vykresleným DOM; nečte cookies ani interní API videoték.
 - Nejdřív zpracuje aktuální titul, následně další viditelné karty (celkem nejvýše 25 titulů). `MutationObserver`, `IntersectionObserver` a sledování URL zajišťují SPA navigaci a virtualizované seznamy. Opožděná odpověď pro starou stránku nesmí přepsat nový titul. Panel rozlišuje načítání, nenalezený titul a nedostupný zdroj.
-- Lokální API naslouchá jen na `127.0.0.1:47321`. Lookup, synchronizace i ruční opravy vyžadují bearer token plus hlavičku `x-milujufilmy-client`.
-- Backend je persistentní cache plněná na požádání: **SQLite → chybějící titul vyhledat na ČSFD → načíst detail → uložit → vrátit rozšíření**. Český název se hledá přímo na `/hledat`; výsledky se rozlišují podle názvu, roku a typu (film/seriál/epizoda). Z detailu se čte skutečný rok, originální název, rating a počet hlasů. Originální název propojí český titul s lokálními IMDb daty.
-- Uložené výsledky přežijí restart backendu i aktualizaci IMDb datasetu. Záznamy jsou společné pro poskytovatele; stejný souběžný dotaz se načítá jednou. Detaily ČSFD jsou navíc uložené podle ID. Po 24 hodinách se při dalším požadavku obnoví rating ze známého detailu; při výpadku zůstane poslední funkční hodnocení s původním časem aktualizace. Nenalezený výsledek se opakuje po minutě, nikoli až po měsíci.
-- Pro ČSFD se přednostně čte plné veřejné HTML standardním HTTP požadavkem. Pokud stránka potřebuje vykreslení, backend použije Playwright Chromium v izolovaném profilu. Docker obraz obsahuje prohlížeč i jeho závislosti. Během živé diagnostiky ČSFD vracelo HTTP klientovi data, ale headless prohlížeči BotStopper „Přístup zamítnut“; proto samotná emulace prohlížeče není spolehlivější cesta. Cookies ani profil uživatelova Chrome se do backendu nepřenášejí.
-- IMDb se importuje z oficiálních non-commercial datasetů; web IMDb se nescrapuje. Tento snapshot zůstává samostatným zdrojem a není podmínkou pro získání ČSFD. Wikidata a běžná stránka DuckDuckGo v Chromium jsou záložní cesty. `MILUJU_FILMY_ONLINE_SEARCH=0` vypne automatické online dohledávání.
-- DuckDuckGo HTTP 202 s `challenge-form` / `anomaly-modal` je ochrana proti robotům, nikoli platný prázdný výsledek. Adaptér rozpozná také HTTP 403/429 a ČSFD „Přístup zamítnut“, použije exponenciální odstup a nepokouší se automaticky řešit CAPTCHA. Stav blokace je v `GET /v1/health` a chybějící zdroje se v panelu označí jako nedostupné. Dotazy na zdroje probíhají sériově s odstupem alespoň sekundy.
-- Ruční oprava se ukládá po zdrojích podle poskytovatele a content ID (nebo normalizované identity), bez expirace. V „Změnit shodu“ lze vybrat kandidáta nebo vložit HTTPS odkaz na ČSFD. Backend URL ověří, sám načte detail a uloží shodu přes `POST /v1/matches/csfd`; samotná hodnota ratingu se natvrdo nenastavuje.
-
-Pro ruční aktualizaci IMDb zavolejte autorizovaný endpoint `POST /v1/imdb/sync`; jde o velký download a spouští se nanejvýš jednou denně provozním postupem. Import se připraví do nové SQLite databáze a teprve po dokončení se atomicky přepne, takže neúspěch zachová předchozí snapshot.
+- ČSFD odpovídá na skriptové požadavky kontrolou prohlížeče (Anubis). Rozšíření proto otevře běžnou neaktivní kartu, kde kontrola proběhne jako při každé jiné návštěvě, a content script z ní přečte výsledky hledání a detail filmu. Čte výhradně tuto svou kartu; ČSFD, které si otevřete sami, ne.
+- Pokud ČSFD přístup odmítne, chce ruční zásah nebo neodpoví do 30 sekund, titul se označí jako nedostupný (ne jako nenalezený) a další automatický pokus přijde po 30 sekundách, postupně až po hodině. Kliknutím to zkusíte hned. Interaktivní ochranu rozšíření neřeší.
+- Stránky se načítají po jedné s odstupem alespoň 1,5 sekundy. Když kartu s ČSFD zavřete, načítání seznamu se zastaví do dalšího kliknutí nebo otevření titulu.
+- Hodnocení se ukládají v prohlížeči (`storage.local`) a jsou společná pro všechny videotéky. Po 24 hodinách se obnoví; do té doby i při výpadku zůstává poslední hodnota s původním časem. Nenalezený titul se zkusí znovu po 12 hodinách.
+- Výsledky se rozlišují podle názvu, roku a typu. U karet v seznamu a u stránek bez údaje o typu je typ jen odhad, proto se u nich přesná shoda názvu jiného typu přijme jako „Možná chybná shoda“. Stejně se označí více stejných názvů, když není znám rok.
+- Ruční oprava („Změnit shodu“) platí pro danou videotéku a titul, nevyprší a zůstane i po vymazání uložených hodnocení v Možnostech.
 
 ## Omezení v1
 
-Adaptéry mají obecné veřejné DOM selektory a izolují chybu konkrétní služby. HTML konkrétní videotéky se proto může změnit; před běžným používáním je nutné udělat plánované ruční UAT na přihlášených účtech (3 filmy, 3 seriály a 2 epizody na službu). Rozšíření zatím není publikované v žádném obchodě. Další lokální ratingové zdroje nejsou součástí této verze.
+Adaptéry mají obecné veřejné DOM selektory a izolují chybu konkrétní služby. HTML konkrétní videotéky se proto může změnit; před běžným používáním je nutné udělat plánované ruční UAT na přihlášených účtech (3 filmy, 3 seriály a 2 epizody na službu). Rozšíření zatím není publikované v žádném obchodě. Jediným zdrojem je ČSFD; IMDb hodnocení tato verze nemá.
 
-IMDb data jsou určena pouze pro osobní nekomerční použití; zdrojové odkazy v panelu vedou na IMDb a ČSFD. Respektujte prosím [IMDb usage rules](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX) a [ČSFD robots.txt](https://www.csfd.cz/robots.txt).
-
-Unit testy kryjí validační kontrakty, českou diakritiku a rok ve skórování, epizodní značení, registry všech osmi providerů, autorizaci batch lookupu a perzistenci ruční opravy po znovuotevření SQLite.
+Rozšíření je pro osobní nekomerční použití a odkazuje na ČSFD jako zdroj. [robots.txt ČSFD](https://www.csfd.cz/robots.txt) nepovoluje robotům stránky hledání (`/hledat`); berte na to ohled a rozšíření nepoužívejte k hromadnému stahování.

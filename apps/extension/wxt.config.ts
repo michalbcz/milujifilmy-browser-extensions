@@ -9,11 +9,10 @@ export default {
     const chromium = browser !== "firefox" && browser !== "safari";
     return {
       name: "MilujuFilmy",
-      description: "IMDb a ČSFD hodnocení u podporovaných videoték (osobní použití).",
+      description: "ČSFD hodnocení u podporovaných videoték (osobní použití).",
       // WXT turns the side panel entrypoint into `sidebar_action` on Firefox.
       permissions: chromium ? ["storage", "sidePanel", "tabs"] : ["storage", "tabs"],
-      // Firefox rejects ports in match patterns; Safari support for them is undocumented, so omit it too.
-      host_permissions: [chromium ? "http://127.0.0.1:47321/*" : "http://127.0.0.1/*", ...SITES],
+      host_permissions: ["https://www.csfd.cz/*", ...SITES],
       action: { default_title: "Otevřít MilujuFilmy" },
       ...(chromium ? { side_panel: { default_path: "sidepanel.html" } } : {}),
       ...(browser === "firefox" ? {

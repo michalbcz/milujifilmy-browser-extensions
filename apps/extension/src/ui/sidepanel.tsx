@@ -27,7 +27,8 @@ function App() {
     void load();
     return () => { revision++; browser.runtime.onMessage.removeListener(onMessage); browser.tabs.onActivated.removeListener(load); };
   }, []);
-  return <RatingsPanel state={state} onRefresh={() => { if (tabId !== undefined) void browser.tabs.sendMessage(tabId, { type: "refresh-panel" }); }} />;
+  return <RatingsPanel state={state} onRefresh={() => { if (tabId !== undefined) void browser.tabs.sendMessage(tabId, { type: "refresh-panel" }); }}
+    onLoad={(detected) => void browser.runtime.sendMessage({ type: "load-title", detected, tabId })} />;
 }
 
 createRoot(document.getElementById("root")!).render(<App />);

@@ -1,9 +1,10 @@
 import { createRoot } from "react-dom/client";
 import { RatingsPanel } from "./ratings-panel.js";
+import type { DetectedTitle } from "../types.js";
 import type { TabState } from "../tab-state.js";
 import css from "../../entrypoints/ui.css?inline";
 
-export function createInPagePanel(options: { hidden: boolean; onHidden: (hidden: boolean) => void; onRefresh: () => void }) {
+export function createInPagePanel(options: { hidden: boolean; onHidden: (hidden: boolean) => void; onRefresh: () => void; onLoad: (title: DetectedTitle) => void }) {
   const host = document.createElement("div");
   host.id = "milujufilmy-panel";
   host.setAttribute("data-milujufilmy-ui", "");
@@ -20,7 +21,7 @@ export function createInPagePanel(options: { hidden: boolean; onHidden: (hidden:
   const render = () => {
     host.hidden = Boolean(document.fullscreenElement);
     root.render(hidden ? <button className="launcher" aria-label="Zobrazit panel MilujuFilmy" onClick={() => setHidden(false)}>MilujuFilmy · hodnocení</button>
-      : <aside className="panel-shell" aria-label="MilujuFilmy"><RatingsPanel state={state} onHide={() => setHidden(true)} onRefresh={options.onRefresh} /></aside>);
+      : <aside className="panel-shell" aria-label="MilujuFilmy"><RatingsPanel state={state} onHide={() => setHidden(true)} onRefresh={options.onRefresh} onLoad={options.onLoad} /></aside>);
   };
   render();
   return {

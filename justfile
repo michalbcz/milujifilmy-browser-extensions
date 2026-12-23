@@ -16,14 +16,6 @@ doctor:
 setup:
     pnpm install
 
-# Build and start local API backend container
-backend-up:
-    docker compose up --build -d local-api
-
-# Stop local API backend container
-backend-down:
-    docker compose down
-
 # Run extension development server
 dev:
     pnpm dev
@@ -52,7 +44,7 @@ package-source:
 lint-firefox:
     pnpm lint:firefox
 
-# Run unit tests across all packages
+# Run unit tests
 test:
     pnpm test
 
@@ -61,15 +53,15 @@ test-e2e:
     pnpm --filter @milujufilmy/extension build
     pnpm --filter @milujufilmy/extension test:e2e
 
-# Run the smoke test in a real installed Firefox (backend must be stopped)
+# Run the smoke test in a real installed Firefox
 test-e2e-firefox:
     pnpm test:e2e:firefox
 
-# Run TypeScript typechecks across all packages
+# Run TypeScript typechecks
 typecheck:
     pnpm typecheck
 
-# Build contracts, local API, and extension
+# Build the extension
 build:
     pnpm build
 

@@ -7,17 +7,16 @@ Stav k prosinci 2026. Pravidla obchodů se mění, před odesláním je ověřte
 Bez těchto bodů publikace pravděpodobně neprojde nebo nebude v pořádku:
 
 1. **Ikony.** Repozitář žádné nemá. Přidejte PNG 16, 32, 48, 96 a 128 px do `apps/extension/public/icon/` (WXT je zapíše do manifestu) a připravte snímky obrazovky.
-2. **Licence dat.** IMDb datasety jsou jen pro [osobní nekomerční použití](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX) a ČSFD se čte z veřejného HTML. Před veřejnou distribucí ověřte, že to podmínky obou služeb dovolují; případně zůstaňte u neveřejné distribuce.
-3. **Zásady ochrany soukromí** na veřejné URL. Uveďte: z videoték se čte název, rok, typ, poskytovatel a ID obsahu; posílá se na backend na stejném počítači; ten název dohledává na ČSFD, Wikidata a DuckDuckGo; token a nastavení zůstávají lokálně; žádná analytika.
-4. **Závislost na backendu.** Recenzent bez Dockeru rozšíření nevyzkouší. Přiložte postup spuštění (nikdy svůj token) a krátké video.
-5. **Zdůvodnění oprávnění:**
+2. **Podmínky ČSFD.** Data se čtou z veřejných stránek a `robots.txt` nepovoluje robotům `/hledat`. Před veřejnou distribucí si vyžádejte souhlas ČSFD; jinak zůstaňte u osobního použití.
+3. **Zásady ochrany soukromí** na veřejné URL. Uveďte: z videoték se čte název, rok, typ, poskytovatel a ID obsahu; název se vyhledává na ČSFD v kartě vašeho prohlížeče (tedy i s jeho cookies pro ČSFD); hodnocení a opravy zůstávají v prohlížeči; žádná analytika.
+4. **Zdůvodnění oprávnění:**
 
 | Oprávnění | Důvod |
 | --- | --- |
-| `storage` | párovací token, stav panelu |
-| `tabs` | sledování změny URL a stavu pro kartu |
+| `storage` | uložená hodnocení, ruční opravy, stav panelu |
+| `tabs` | sledování změny URL a stavu pro kartu, vlastní karta s ČSFD |
 | `sidePanel` (jen Chromium) | postranní panel |
-| `127.0.0.1` | lokální API |
+| `www.csfd.cz` | čtení hodnocení |
 | domény videoték | čtení viditelných názvů a vložení panelu |
 
 ## Před každým vydáním
@@ -28,7 +27,7 @@ Bez těchto bodů publikace pravděpodobně neprojde nebo nebude v pořádku:
 ```sh
 just test && just typecheck && just test-e2e
 just build-firefox && just lint-firefox
-just test-e2e-firefox   # backend musí být zastavený
+just test-e2e-firefox
 just build-safari
 ```
 
@@ -41,7 +40,7 @@ just build-safari
 | AMO | `just package-firefox` | `…-firefox.zip` |
 | AMO (zdrojové kódy) | `just package-source` | `milujufilmy-source.zip` v kořeni repozitáře |
 
-`data/`, token ani `.env` do žádného balíčku nepatří. `package-source` používá `git archive`, takže obsahuje jen commitnuté soubory.
+`package-source` používá `git archive`, takže obsahuje jen commitnuté soubory.
 
 ## Chrome Web Store
 
@@ -65,7 +64,7 @@ Slouží i pro Zen.
 
 **ID doplňku** `milujufilmy@milujufilmy.local` je v `apps/extension/wxt.config.ts`. Po prvním odeslání ho už nelze změnit, proto ho případně upravte předem (i v `test/manifest.test.ts`).
 
-**Sběr dat:** manifest deklaruje `browsingActivity` a `websiteContent` ([pravidla](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/)). Data sice míří na lokální backend, ale opouštějí doplněk a název putuje dál k externím zdrojům. Deklaraci držte v souladu se skutečností.
+**Sběr dat:** manifest deklaruje `browsingActivity` a `websiteContent` ([pravidla](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/)). Název titulu opouští prohlížeč jako dotaz na ČSFD. Deklaraci držte v souladu se skutečností.
 
 **Zdrojové kódy** jsou povinné, protože build používá bundler ([pravidla](https://extensionworkshop.com/documentation/publish/source-code-submission/)). Recenzent musí z archivu dostat shodný výstup. Do poznámek pro recenzenta vložte:
 
@@ -99,7 +98,7 @@ Unlisted XPI se samo neaktualizuje, pokud nenastavíte vlastní `update_url`; no
 
 ## Safari (App Store)
 
-Publikujte jen pro **macOS**: na iPhonu ani iPadu backend na `127.0.0.1` neběží.
+Publikujte jen pro **macOS**; iPhone ani iPad jsme nezkoušeli.
 
 1. [Apple Developer Program](https://developer.apple.com/programs/whats-included/) (99 USD ročně).
 2. Balíček vytvořte jedním ze způsobů:
