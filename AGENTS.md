@@ -60,7 +60,7 @@ Extension TypeScript configuration extends generated `.wxt/tsconfig.json`; prepa
 - Manual corrections are provider-specific, never expire, survive cache clearing, and must not leak into automatic matches shared by providers.
 - Known original titles and production years take precedence over ambiguous translated names. In particular, Strážce zákona / MR 73 (2008) must not become Lawman (1971). Preserve movie/series/episode distinctions (strict only when the page states the kind) and uncertainty warnings below 0.80.
 - When changing matching semantics, raise the match key version in `store.ts` so old incorrect matches are not replayed. Do not invalidate manual corrections.
-- The service worker can stop at any time: keep the tab id and back-off in session storage, and the page's periodic resend while work is pending.
+- The service worker can stop at any time: keep the tab id, back-off, and stopped state in session storage, and the page's periodic resend while work is pending.
 - Never commit or distribute user browser profiles or a leftover `data/` folder (it may hold the former backend's token), and do not delete it without asking.
 
 ## Extension invariants and delivery

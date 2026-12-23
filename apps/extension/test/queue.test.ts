@@ -141,6 +141,37 @@ describe("lookup queue", () => {
     expect(other.asked).toEqual(["A", "C"]);
   });
 
+  it("stays stopped after a service-worker restart, until a click or a new visit", async () => {
+    const session = memoryArea();
+    const { queue, resolve } = setup(session);
+    const a = opened("A"); const b = detected("B");
+    resolve.mockRejectedValueOnce(new CsfdTabClosed("x"));
+    await queue.show(1, [a, b], "u"); await pass(1_000);
+
+    const restarted = setup(session);
+    await restarted.queue.show(1, [a, b], "u"); await pass(SLOW_GAP_MS * 3);
+    expect(restarted.asked).toEqual([]);
+    expect([restarted.status("A"), restarted.status("B")]).toEqual(["unavailable", "idle"]);
+    await restarted.queue.prioritize(b); await pass();
+    expect(restarted.asked).toEqual(["B"]);
+
+    const visited = setup(session);
+    await visited.queue.show(1, [a], "u"); await pass();
+    expect(visited.asked).toEqual([]);
+    visited.queue.forget(1);
+    await visited.queue.show(1, [a], "u"); await pass();
+    expect(visited.asked).toEqual(["A"]);
+  });
+
+  it("does not retry an unreadable title because two pages show it", async () => {
+    const { queue, resolve } = setup();
+    resolve.mockRejectedValue(new CsfdUnexpectedPage());
+    await queue.show(1, [opened("A")], "u"); await queue.show(2, [opened("A")], "v"); await pass(60_000);
+    await queue.show(1, [opened("A")], "u"); await queue.show(2, [opened("A")], "v"); await pass(60_000);
+    queue.forget(2); await pass(60_000);
+    expect(resolve).toHaveBeenCalledOnce();
+  });
+
   it("closes the ČSFD tab only after the work is done", async () => {
     const { queue, idle } = setup();
     await queue.show(1, [detected("A"), detected("B")]); await pass(SLOW_GAP_MS - 1);

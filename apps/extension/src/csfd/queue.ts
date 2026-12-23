@@ -14,9 +14,11 @@ export interface QueueOptions {
 
 interface Wanted { titles: DetectedTitle[]; url?: string; }
 interface Health { count: number; retryAt: number; error: string; }
+interface Stopped { paused: boolean; failed: Array<[string, Array<string | undefined>]>; }
 type Job = { key: string; title: DetectedTitle; clicked: boolean; slow: boolean };
 
 const HEALTH_KEY = "csfd-health";
+const STOPPED_KEY = "csfd-stopped";
 export const SLOW_GAP_MS = 10_000;
 export const IDLE_CLOSE_MS = 5_000;
 
@@ -30,8 +32,11 @@ const isOpened = (title: DetectedTitle) => title.pageRole === "primary" && Boole
 export class LookupQueue {
   private readonly wanted = new Map<number, Wanted>();
   private readonly clicked = new Map<string, DetectedTitle>();
-  /** Failed on their own (not because ČSFD is down); a click or a new visit retries them. */
-  private readonly failed = new Set<string>();
+  /**
+   * Failed on their own (not because ČSFD is down), with the pages that showed them then.
+   * A click or a new visit retries them.
+   */
+  private failed = new Map<string, Array<string | undefined>>();
   private current?: string;
   private slowPaused = false;
   private nextSlowAt = 0;
@@ -41,12 +46,18 @@ export class LookupQueue {
   private timer?: ReturnType<typeof setTimeout>;
   private publishing: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly options: QueueOptions) {}
+  private readonly restored: Promise<void>;
+
+  constructor(private readonly options: QueueOptions) {
+    this.restored = this.restoreStopped().catch(() => undefined);
+  }
 
   async show(tabId: number, titles: DetectedTitle[], url?: string): Promise<TabState> {
     const wanted = { titles, url };
-    if (this.wanted.get(tabId)?.url !== url) for (const title of titles) this.failed.delete(jobKey(title));
     this.wanted.set(tabId, wanted);
+    await this.restored;
+    for (const key of titles.map(jobKey)) if (this.failed.get(key)?.includes(url) === false) this.failed.delete(key);
+    await this.saveStopped();
     await this.publish(tabId);
     void this.pump();
     return this.stateOf(wanted);
@@ -56,14 +67,21 @@ export class LookupQueue {
   urlOf(tabId: number): string | undefined { return this.wanted.get(tabId)?.url; }
 
   forget(tabId: number): void {
-    if (this.wanted.delete(tabId)) void this.pump();
+    const left = this.wanted.get(tabId);
+    if (!left) return;
+    this.wanted.delete(tabId);
+    for (const key of left.titles.map(jobKey)) if (!this.pagesShowing(key).length) this.failed.delete(key);
+    void this.saveStopped();
+    void this.pump();
   }
 
   /** The user asked for this title: it goes first, even when ČSFD recently failed. */
   async prioritize(title: DetectedTitle): Promise<void> {
+    await this.restored;
     const key = jobKey(title);
     this.failed.delete(key);
     this.slowPaused = false;
+    await this.saveStopped();
     if (this.current !== key) this.clicked.set(key, title);
     await this.publishAll();
     void this.pump();
@@ -73,6 +91,7 @@ export class LookupQueue {
   tabLost(): void {
     if (!this.running && !this.waitingSlow) return;
     this.slowPaused = true;
+    void this.saveStopped();
     void this.publishAll();
     void this.pump();
   }
@@ -102,6 +121,7 @@ export class LookupQueue {
   }
 
   private async next(): Promise<Job | { waitMs?: number }> {
+    await this.restored;
     const clicked = this.clicked.entries().next().value;
     if (clicked) return { key: clicked[0], title: clicked[1], clicked: true, slow: false };
     const health = await this.health();
@@ -137,14 +157,31 @@ export class LookupQueue {
       await this.options.resolve(title, clicked);
       await this.options.session.remove([HEALTH_KEY]);
     } catch (error) {
-      if (error instanceof CsfdTabClosed || error instanceof CsfdUnexpectedPage) this.failed.add(key);
+      if (error instanceof CsfdTabClosed || error instanceof CsfdUnexpectedPage) this.failed.set(key, this.pagesShowing(key));
       if (error instanceof CsfdTabClosed) this.slowPaused = true;
       else await this.backOff(error);
     } finally {
       this.current = undefined;
       if (slow) this.nextSlowAt = Date.now() + SLOW_GAP_MS;
+      await this.saveStopped().catch(() => undefined);
       await this.publishAll();
     }
+  }
+
+  private pagesShowing(key: string): Array<string | undefined> {
+    return [...this.wanted.values()].filter(({ titles }) => titles.some((title) => jobKey(title) === key)).map(({ url }) => url);
+  }
+
+  /** The service worker can stop at any time, but what the user stopped has to stay stopped. */
+  private saveStopped(): Promise<void> {
+    return this.options.session.set({ [STOPPED_KEY]: { paused: this.slowPaused, failed: [...this.failed] } satisfies Stopped });
+  }
+
+  private async restoreStopped(): Promise<void> {
+    const stopped = (await this.options.session.get([STOPPED_KEY]))[STOPPED_KEY] as Stopped | undefined;
+    if (!stopped) return;
+    this.slowPaused = stopped.paused;
+    this.failed = new Map(stopped.failed);
   }
 
   private async backOff(error: unknown): Promise<void> {
