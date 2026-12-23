@@ -8,6 +8,49 @@ Osobní, nekomerční rozšíření pro Chrome, Edge, Brave, Firefox, Zen a Safa
 
 Panel zavřete křížkem. Vrátíte ho tlačítkem „MilujuFilmy · hodnocení“ nebo ikonou rozšíření. Skrytí se pamatuje pro danou kartu během aktuální relace prohlížeče, včetně změny stránky. Při změně URL (i bez reloadu v SPA), zpět/vpřed a změně metadat se údaje obnoví. Ve fullscreenu se panel i odznaky skryjí. Nativní postranní panel (Chrome, Firefox) má stejné zobrazení a sleduje aktivní kartu; automatické otevírání zajišťuje panel ve Shadow DOM, protože nativní `sidePanel.open()` vyžaduje uživatelské gesto.
 
+## Instalace krok za krokem
+
+Rozšíření není v žádném obchodě, proto si ho sestavíte a načtete ručně. Potřebujete [Node.js 22+](https://nodejs.org) a [Git](https://git-scm.com).
+
+### 1. Sestavení
+
+```sh
+npm i -g pnpm@12.4.2
+git clone https://github.com/michalbcz/milujifilmy-browser-extensions.git
+cd milujifilmy-browser-extensions
+pnpm install
+pnpm build            # Chrome, Edge, Brave
+pnpm build:firefox    # Firefox, Zen
+```
+
+Stačí příkaz pro váš prohlížeč. Hotové rozšíření najdete v `apps/extension/.output/chrome-mv3`, resp. `apps/extension/.output/firefox-mv2`. Složka `.output` začíná tečkou, takže ji systém může skrývat; na Macu ji v dialogu pro výběr zobrazíte zkratkou **Cmd+Shift+.** (tečka).
+
+### 2a. Chrome, Edge a Brave
+
+1. Do adresního řádku napište `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`).
+2. Zapněte **Režim pro vývojáře**.
+3. Klikněte na **Načíst rozbalené** a vyberte celou složku `apps/extension/.output/chrome-mv3`.
+4. V seznamu se objeví **MilujuFilmy**. Ikonu si můžete připnout přes nabídku rozšíření (puzzle) vedle adresního řádku.
+
+Složku pak nemažte ani nepřesouvejte, prohlížeč z ní rozšíření načítá.
+
+### 2b. Firefox
+
+1. Do adresního řádku napište `about:debugging#/runtime/this-firefox`.
+2. Klikněte na **Načíst dočasný doplněk** a vyberte soubor `apps/extension/.output/firefox-mv2/manifest.json`.
+
+Takto načtený doplněk po ukončení Firefoxu zmizí. Trvalou instalaci, Zen a Safari popisuje [podrobný návod](docs/lokalni-instalace.md).
+
+### 3. Vyzkoušení
+
+1. Obnovte už otevřené karty s videotékami.
+2. Otevřete libovolný film, například na [iVysílání](https://www.ceskatelevize.cz/ivysilani/). Vpravo nahoře se objeví panel a na chvíli i karta s ČSFD na pozadí.
+3. Pokud panel hlásí nedostupné ČSFD, otevřete [www.csfd.cz](https://www.csfd.cz/) v běžné kartě, dokončete případnou kontrolu a v panelu klikněte na **Zkusit znovu**.
+
+### Aktualizace
+
+Ve složce projektu spusťte `git pull`, `pnpm install` a znovu příkaz pro sestavení. Potom na stránce rozšíření klikněte u MilujuFilmy na **Obnovit** (⟳), ve Firefoxu na **Znovu načíst**, a obnovte karty s videotékami. Rozšíření neodstraňujte, smazala by se uložená hodnocení i ruční opravy.
+
 ## Návody
 
 - [Sestavení a lokální používání](docs/lokalni-instalace.md) v Chrome, Brave, Firefoxu, Zen a Safari, včetně míry ověření jednotlivých prohlížečů.
