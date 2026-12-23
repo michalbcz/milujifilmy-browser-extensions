@@ -86,6 +86,22 @@ describe("ČSFD tab reader", () => {
     expect(tabs.update).not.toHaveBeenCalledWith(11, expect.objectContaining({ url: expect.anything() }));
   });
 
+  it("does not let a late denial of one read fail the next", async () => {
+    const { reader } = setup();
+    const first = expect(reader.search("A")).rejects.toThrow("včas");
+    await settle();
+    const second = reader.search("B");
+    second.catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(30_000); await first;
+    // Still in the gap: nothing was requested for B yet, so no denial can be about it.
+    await reader.report(11, { target: "search:A", page: { type: "denied" } });
+    await reader.report(11, { page: { type: "denied" } });
+    await vi.advanceTimersByTimeAsync(1_500);
+    await reader.report(11, { target: "search:A", page: { type: "denied" } });
+    await reader.report(11, { target: "search:B", page: SEARCH });
+    await expect(second).resolves.toEqual([]);
+  });
+
   it("finds its tab again after a service-worker restart", async () => {
     const { reader, tabs, session } = setup();
     void reader.search("A").catch(() => undefined); await settle();

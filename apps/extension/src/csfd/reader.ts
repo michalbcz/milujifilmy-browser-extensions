@@ -21,7 +21,7 @@ const TAB_KEY = "csfd-tab";
 const GAP_MS = 1_500;
 const TIMEOUT_MS = 30_000;
 
-interface Pending { target: string; resolve: (page: CsfdPage) => void; reject: (error: Error) => void; }
+interface Pending { target: string; requested: boolean; resolve: (page: CsfdPage) => void; reject: (error: Error) => void; }
 
 /** Reads ČSFD pages in one inactive tab of our own, strictly one after another. */
 export class CsfdReader {
@@ -56,8 +56,11 @@ export class CsfdReader {
     if (!await this.owns(tabId) || !this.pending) return;
     const { page, target } = report;
     if (page.type === "challenge") return;
-    if (page.type === "denied") return this.pending.reject(new CsfdUnavailable("ČSFD odmítlo přístup."));
-    if (target === this.pending.target) this.pending.resolve(page);
+    // A denial may be shown at an address of its own; every other page has to be the requested one.
+    const elsewhere = target === undefined && page.type === "denied" && this.pending.requested;
+    if (target !== this.pending.target && !elsewhere) return;
+    if (page.type === "denied") this.pending.reject(new CsfdUnavailable("ČSFD odmítlo přístup."));
+    else this.pending.resolve(page);
   }
 
   removed(tabId: number): Promise<void> { return this.lose(tabId, "Karta s ČSFD byla zavřena."); }
@@ -89,7 +92,7 @@ export class CsfdReader {
   private async readNow(url: string): Promise<CsfdPage> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const answer = new Promise<CsfdPage>((resolve, reject) => {
-      this.pending = { target: targetOf(url)!, resolve, reject };
+      this.pending = { target: targetOf(url)!, requested: false, resolve, reject };
     });
     // Navigation can fail first, which would leave this rejection unhandled.
     answer.catch(() => undefined);
@@ -98,6 +101,7 @@ export class CsfdReader {
       const delay = this.nextAt - Date.now();
       if (delay > 0) await Promise.race([answer, new Promise((resolve) => setTimeout(resolve, delay))]);
       timer = setTimeout(() => this.pending?.reject(new CsfdUnavailable("ČSFD neodpovědělo včas.")), TIMEOUT_MS);
+      if (this.pending) this.pending.requested = true;
       this.opening = this.navigate(url);
       await this.opening;
       return await answer;
