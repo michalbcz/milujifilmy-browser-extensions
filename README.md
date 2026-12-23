@@ -4,12 +4,20 @@ Osobní, nekomerční rozšíření pro Chrome, Edge, Brave, Firefox, Zen a Safa
 
 **Kdy se co načítá:** otevřený titul hned. Na stránkách se seznamem se uložená hodnocení ukážou okamžitě a chybějící se načítají pomalu, jeden titul za 10 sekund. Kliknutím na odznak „ČSFD ↻“ na kartě (nebo na „Načíst hned“ v panelu) titul předběhne ostatní. Rozšíření si k tomu otevírá jednu vlastní kartu s ČSFD na pozadí a po dokončení ji zavře.
 
-Panel zavřete křížkem. Vrátíte ho tlačítkem „MilujuFilmy · hodnocení“ nebo ikonou rozšíření. Skrytí se pamatuje pro danou kartu během aktuální relace Chrome, včetně změny stránky. Při změně URL (i bez reloadu v SPA), zpět/vpřed a změně metadat se údaje obnoví. Ve fullscreenu se panel i odznaky skryjí. Nativní postranní panel (Chrome, Firefox) má stejné zobrazení a sleduje aktivní kartu; automatické otevírání zajišťuje panel ve Shadow DOM, protože nativní `sidePanel.open()` vyžaduje uživatelské gesto.
+> **Stav ověření:** automatické testy běží jen nad ukázkovými stránkami. Čtení skutečného ČSFD, včetně jeho kontroly prohlížeče v kartě na pozadí, zatím ověřené není.
+
+Panel zavřete křížkem. Vrátíte ho tlačítkem „MilujuFilmy · hodnocení“ nebo ikonou rozšíření. Skrytí se pamatuje pro danou kartu během aktuální relace prohlížeče, včetně změny stránky. Při změně URL (i bez reloadu v SPA), zpět/vpřed a změně metadat se údaje obnoví. Ve fullscreenu se panel i odznaky skryjí. Nativní postranní panel (Chrome, Firefox) má stejné zobrazení a sleduje aktivní kartu; automatické otevírání zajišťuje panel ve Shadow DOM, protože nativní `sidePanel.open()` vyžaduje uživatelské gesto.
 
 ## Návody
 
 - [Sestavení a lokální používání](docs/lokalni-instalace.md) v Chrome, Brave, Firefoxu, Zen a Safari, včetně míry ověření jednotlivých prohlížečů.
 - [Balení a publikace v oficiálních obchodech](docs/publikace.md) pro vývojáře.
+
+## Přechod z verze s backendem
+
+Docker, párovací token ani lokální API už nejsou potřeba. Starý kontejner zastavte **před** aktualizací repozitáře příkazem `docker compose down` (nová verze už `docker-compose.yml` neobsahuje, později ho zastavíte v Docker Desktopu). Pak rozšíření znovu sestavte, načtěte a povolte mu přístup na `www.csfd.cz`, pokud se prohlížeč zeptá.
+
+IMDb hodnocení a ruční opravy uložené ve starém backendu se nepřenášejí. Složku `data/` nová verze nepoužívá; obsahuje starou databázi a token, takže ji nikde nesdílejte.
 
 ## Vývoj
 
@@ -41,9 +49,9 @@ just test-e2e
 
 `just test` spustí unit testy, `just typecheck` kontroluje TypeScript. Po změně adaptérů proveďte také ruční UAT na přihlášeném účtu: u každé služby alespoň 3 filmy, 3 seriály a 2 epizody, včetně navigace SPA a fullscreenu.
 
-Pro E2E nejprve nainstalujte testovací prohlížeč: `pnpm --filter @milujufilmy/extension exec playwright install chromium`. Testy používají dočasný profil, místo ČSFD lokální HTTPS server s ukázkovými stránkami (vyžaduje `openssl`) a jiné adresy blokují, takže skutečné weby nekontaktují. Ověřují kontrolu prohlížeče na ČSFD, frontu na stránce se seznamem, kliknutí, odepřený přístup, zavření karty s ČSFD, ruční opravu, SPA navigaci a fullscreen.
+Pro E2E nejprve nainstalujte testovací prohlížeč: `pnpm --filter @milujufilmy/extension exec playwright install chromium`. Testy používají dočasný profil, místo ČSFD lokální HTTPS server s ukázkovými stránkami (vyžaduje `openssl`) a jiné adresy blokují, takže skutečné weby nekontaktují. Ověřují kontrolu prohlížeče na ČSFD, frontu na stránce se seznamem, kliknutí, odepřený přístup, opakování neúspěšné obnovy, zavření a převzetí karty s ČSFD, ruční opravu, SPA navigaci a fullscreen.
 
-Skutečné ČSFD automatické testy neověřují. Po změně čtení ČSFD zkuste ručně na iVysílání tituly Strážce zákona (2008, ČSFD 228849), Helsinský syndrom (1224558), Strach nad městem (32437) a Tohle bude bolet (1131100) a zkontrolujte, že odkaz vede na správné ID.
+Skutečné ČSFD automatické testy neověřují. Po změně čtení ČSFD zkuste ručně na iVysílání tituly Strážce zákona (2008, ČSFD 228849), Helsinský syndrom (1224558), Strach nad městem (32437) a Tohle bude bolet (1131100) a zkontrolujte, že odkaz vede na správné ID. Vyzkoušejte i titul, který ČSFD nemá: panel má hlásit „nenalezeno“, ne „nedostupné“.
 
 ## Build a distribuce
 
@@ -58,12 +66,13 @@ Výstupy jsou v `apps/extension/.output`. Postup publikace, podpisu a podmínky 
 ## Jak to funguje
 
 - Content script pracuje výhradně s URL a veřejně vykresleným DOM; nečte cookies ani interní API videoték.
-- Nejdřív zpracuje aktuální titul, následně další viditelné karty (celkem nejvýše 25 titulů). `MutationObserver`, `IntersectionObserver` a sledování URL zajišťují SPA navigaci a virtualizované seznamy. Opožděná odpověď pro starou stránku nesmí přepsat nový titul. Panel rozlišuje načítání, nenalezený titul a nedostupný zdroj.
+- Nejdřív zpracuje aktuální titul, následně další viditelné karty (celkem nejvýše 25 titulů). `MutationObserver`, `IntersectionObserver` a sledování URL zajišťují SPA navigaci a virtualizované seznamy. Opožděná odpověď pro starou stránku nesmí přepsat nový titul. Panel rozlišuje načítání, čekání ve frontě, nenalezený titul a nedostupný zdroj. Nadpis úvodní stránky nebo seznamu se sám nevyhledává.
 - ČSFD odpovídá na skriptové požadavky kontrolou prohlížeče (Anubis). Rozšíření proto otevře běžnou neaktivní kartu, kde kontrola proběhne jako při každé jiné návštěvě, a content script z ní přečte výsledky hledání a detail filmu. Čte výhradně tuto svou kartu; ČSFD, které si otevřete sami, ne.
-- Pokud ČSFD přístup odmítne, chce ruční zásah nebo neodpoví do 30 sekund, titul se označí jako nedostupný (ne jako nenalezený) a další automatický pokus přijde po 30 sekundách, postupně až po hodině. Kliknutím to zkusíte hned. Interaktivní ochranu rozšíření neřeší.
-- Stránky se načítají po jedné s odstupem alespoň 1,5 sekundy. Když se do karty s ČSFD přepnete, rozšíření ji už nečte ani nezavře. Když ji převezmete nebo zavřete, načítání seznamu se zastaví do dalšího kliknutí nebo otevření titulu.
+- Pokud ČSFD přístup odmítne, chce ruční zásah, vrátí nečekanou stránku nebo neodpoví do 30 sekund, titul se označí jako nedostupný (ne jako nenalezený) a další automatický pokus přijde po 30 sekundách, postupně až po hodině. Tlačítkem „Zkusit znovu“ to zkusíte hned, i když je vidět starší hodnocení. Titul s nečekanou stránkou se sám znovu nezkouší, dokud ho neotevřete znovu. Interaktivní ochranu rozšíření neřeší.
+- Stránky se načítají po jedné s odstupem alespoň 1,5 sekundy. Jakmile se do karty s ČSFD přepnete, je vaše: rozšíření ji už nečte, nepřesměruje ani nezavře. Po přepnutí nebo zavření se načítání seznamu zastaví do dalšího kliknutí nebo otevření titulu.
 - Hodnocení se ukládají v prohlížeči (`storage.local`) a jsou společná pro všechny videotéky. Po 24 hodinách se obnoví; do té doby i při výpadku zůstává poslední hodnota s původním časem. Nenalezený titul se zkusí znovu po 12 hodinách.
 - Výsledky se rozlišují podle názvu, roku a typu. U karet v seznamu a u stránek bez údaje o typu je typ jen odhad, proto se u nich přesná shoda názvu jiného typu přijme jako „Možná chybná shoda“. Stejně se označí více stejných názvů, když není znám rok.
+- ČSFD vypisuje filmy pod českým názvem. Když žádný výsledek názvem neodpovídá, rozšíření ověří až dva z nich podle ostatních názvů na stránce filmu (např. „Fear over the City“ → „Strach nad městem“).
 - Ruční oprava („Změnit shodu“) platí pro danou videotéku a titul, nevyprší a zůstane i po vymazání uložených hodnocení v Možnostech.
 
 ## Omezení v1
