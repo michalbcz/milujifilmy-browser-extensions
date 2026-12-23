@@ -1,4 +1,4 @@
-import type { DetectedTitle, MediaKind } from "@milujufilmy/contracts";
+import type { DetectedTitle, MediaKind } from "./types.js";
 
 export interface ProviderAdapter {
   id: string;
@@ -40,7 +40,7 @@ export function parseProductionYearFromText(value: string): number | undefined {
   return match ? Number(match[1]) : undefined;
 }
 
-function titleFromJsonLd(document: Document): { title: string; originalTitle?: string; year?: number; kind: MediaKind; episode?: { season: number; episode: number } } | undefined {
+function titleFromJsonLd(document: Document): { title: string; originalTitle?: string; year?: number; kind: MediaKind; episode?: { season: number; episode: number }; described?: boolean; kindKnown?: boolean } | undefined {
   for (const node of document.querySelectorAll("script[type='application/ld+json']")) {
     try {
       const values = JSON.parse(node.textContent ?? "") as unknown;
@@ -61,6 +61,7 @@ function titleFromJsonLd(document: Document): { title: string; originalTitle?: s
           originalTitle: parseOriginalTitleFromText(description),
           year: /^\d{4}/.test(date) ? Number(date.slice(0, 4)) : undefined,
           kind: /TVEpisode/i.test(type) ? "episode" : /TVSeries/i.test(type) ? "series" : "movie",
+          kindKnown: /Movie|TVSeries|TVEpisode/i.test(type),
           episode: Number.isInteger(season) && Number.isInteger(episode) ? { season, episode } : undefined,
         };
       }
@@ -69,12 +70,12 @@ function titleFromJsonLd(document: Document): { title: string; originalTitle?: s
   return undefined;
 }
 
-function titleFromPage(document: Document): { title: string; originalTitle?: string; year?: number; kind: MediaKind; episode?: { season: number; episode: number } } | undefined {
+function titleFromPage(document: Document): { title: string; originalTitle?: string; year?: number; kind: MediaKind; episode?: { season: number; episode: number }; described?: boolean; kindKnown?: boolean } | undefined {
   const jsonLd = titleFromJsonLd(document);
   const pageText = (document.querySelector("main") as HTMLElement | null)?.innerText ?? document.body?.innerText ?? "";
   const originalTitle = parseOriginalTitleFromText(pageText) ?? jsonLd?.originalTitle;
   const productionYear = parseProductionYearFromText(pageText);
-  if (jsonLd) return { ...jsonLd, originalTitle, year: productionYear ?? jsonLd.year };
+  if (jsonLd) return { ...jsonLd, originalTitle, year: productionYear ?? jsonLd.year, described: true };
   const title = document.querySelector("meta[property='og:title']")?.getAttribute("content")?.trim()
     ?? document.querySelector("h1")?.textContent?.trim();
   if (!title) return undefined;
@@ -84,15 +85,31 @@ function titleFromPage(document: Document): { title: string; originalTitle?: str
 }
 
 function contentId(url: URL): string | undefined {
-  const match = url.pathname.match(/(?:watch|title|detail|film|porady?|series|movies?)\/([\w-]+)/i);
+  const match = url.pathname.match(/\/(?:watch|play|title|detail|film|filmy|porad|porady|serialy|series|shows?|movies?)\/([\w-]+)/i)
+    ?? url.pathname.match(/\/(entity-[\w-]+)/i);
   return match?.[1];
+}
+
+/** Many title pages carry no type metadata, but their address says it. */
+function kindFromUrl(url: URL): MediaKind | undefined {
+  if (/\/(?:series|serialy|shows?)\//i.test(url.pathname)) return "series";
+  return /\/(?:movies?|film|filmy)\//i.test(url.pathname) ? "movie" : undefined;
+}
+
+export function cardTitle(card: Element): string | undefined {
+  return (card.querySelector("img[alt]")?.getAttribute("alt")?.trim()
+    ?? card.getAttribute("aria-label")?.trim()
+    ?? card.querySelector("[data-testid*='title'], h2, h3")?.textContent?.trim())?.replace(/\s+/g, " ");
 }
 
 export function extractVisibleTitles(document: Document, url: URL, adapter: ProviderAdapter): DetectedTitle[] {
   const active = titleFromPage(document);
+  // Home and list pages have a heading too; only a real title page may start a lookup by itself.
+  const urlKind = active && !active.kindKnown && !active.episode ? kindFromUrl(url) : undefined;
+  const titlePage = active !== undefined && Boolean(active.described || contentId(url)) && active.title.toLowerCase() !== adapter.name.toLowerCase();
   const detected: DetectedTitle[] = active ? [{
-    requestId: crypto.randomUUID(), provider: adapter.id, providerContentId: contentId(url), title: active.title.replace(/\s+/g, " "), pageRole: "primary",
-    originalTitle: active.originalTitle, year: active.year, kind: active.kind, season: active.episode?.season, episode: active.episode?.episode,
+    requestId: crypto.randomUUID(), provider: adapter.id, providerContentId: contentId(url), title: active.title.replace(/\s+/g, " "), pageRole: "primary", titlePage,
+    originalTitle: active.originalTitle, year: active.year, kind: urlKind ?? active.kind, kindKnown: Boolean(active.kindKnown || urlKind), season: active.episode?.season, episode: active.episode?.episode,
     locale: document.documentElement.lang.startsWith("cs") ? "cs-CZ" : "en",
   }] : [];
   const seen = new Set(detected.map((item) => item.title.toLocaleLowerCase()));
@@ -100,9 +117,7 @@ export function extractVisibleTitles(document: Document, url: URL, adapter: Prov
   for (const card of document.querySelectorAll(selectors)) {
     const rect = card.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0 || rect.bottom < 0 || rect.top > (document.defaultView?.innerHeight ?? 1080)) continue;
-    const title = (card.querySelector("img[alt]")?.getAttribute("alt")?.trim()
-      ?? card.getAttribute("aria-label")?.trim()
-      ?? card.querySelector("[data-testid*='title'], h2, h3")?.textContent?.trim())?.replace(/\s+/g, " ");
+    const title = cardTitle(card);
     if (!title || seen.has(title.toLocaleLowerCase())) continue;
     // Number-only episode cards are not independent film names; the parent series
     // is already represented by the primary title and supplies its rating.

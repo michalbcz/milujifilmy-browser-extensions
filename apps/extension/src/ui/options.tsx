@@ -1,17 +1,16 @@
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { useEffect, useState } from "react";
-import { getSettings, saveSettings } from "../api.js";
+import { browser } from "wxt/browser";
+import { RatingStore, type StorageArea } from "../csfd/store.js";
 import "../../entrypoints/ui.css";
 
 function App() {
-  const [token, setToken] = useState("");
-  const [saved, setSaved] = useState(false);
-  useEffect(() => { void getSettings().then((settings) => setToken(settings.token ?? "")); }, []);
-  return <main><header><h1>MilujuFilmy</h1><p>Připojení k lokálnímu backendu</p></header>
-    <label>Párovací token<input value={token} onChange={(event) => setToken(event.target.value)} autoComplete="off" /></label>
-    <p>Po spuštění Docker backendu jej najdete v souboru <code>data/pairing-token.txt</code>.</p>
-    <button onClick={() => void saveSettings({ token: token.trim() }).then(() => setSaved(true))}>Uložit</button>
-    {saved && <p>Uloženo.</p>}
+  const [cleared, setCleared] = useState(false);
+  const clear = () => new RatingStore(browser.storage.local as unknown as StorageArea).clearCache().then(() => setCleared(true));
+  return <main><header><h1>MilujuFilmy</h1></header>
+    <p>Hodnocení z ČSFD se ukládají jen v tomto prohlížeči a po dni se obnovují.</p>
+    <button onClick={() => void clear()}>Vymazat uložená hodnocení</button>
+    {cleared && <p role="status">Vymazáno. Vaše ruční opravy zůstaly zachované.</p>}
   </main>;
 }
 createRoot(document.getElementById("root")!).render(<App />);

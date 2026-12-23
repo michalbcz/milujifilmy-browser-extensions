@@ -120,55 +120,7 @@ if (gitVer) {
   });
 }
 
-// 5. Docker CLI & Docker Daemon (Requirement for local API)
-const dockerVer = runCmd('docker --version');
-if (dockerVer) {
-  const daemonRunning = runCmd('docker info') !== null;
-  if (daemonRunning) {
-    record({
-      name: 'Docker Engine',
-      status: 'ok',
-      message: `${dockerVer} (daemon is running)`,
-    });
-  } else {
-    record({
-      name: 'Docker Engine',
-      status: 'warn',
-      message: `${dockerVer} is installed, but daemon is not running`,
-      details: 'Start Docker Desktop before running `just backend-up`.',
-      required: false,
-    });
-  }
-} else {
-  record({
-    name: 'Docker Engine',
-    status: 'warn',
-    message: 'Docker is not installed',
-    details: 'Docker Desktop is required for the local API backend (`just backend-up`). https://www.docker.com/',
-    required: false,
-  });
-}
-
-// 6. Docker Compose
-const composeVer = runCmd('docker compose version');
-if (composeVer) {
-  record({
-    name: 'Docker Compose',
-    status: 'ok',
-    message: composeVer,
-    required: false,
-  });
-} else {
-  record({
-    name: 'Docker Compose',
-    status: 'warn',
-    message: 'Docker Compose not detected',
-    details: 'Docker Compose is needed for `just backend-up`. Included with Docker Desktop.',
-    required: false,
-  });
-}
-
-// 7. Supported browsers
+// 5. Supported browsers
 function findBrowsers() {
   const found = [];
   if (process.platform === 'darwin') {
@@ -242,7 +194,7 @@ if (browsers.length > 0) {
   });
 }
 
-// 8. Playwright Chromium (For E2E tests)
+// 6. Playwright Chromium (For E2E tests)
 function findPlaywrightChromium() {
   const home = os.homedir();
   let cacheDir = '';
@@ -282,7 +234,7 @@ if (findPlaywrightChromium()) {
   });
 }
 
-// 9. Project Dependencies & Configuration
+// 7. Project dependencies
 const nodeModulesExists = fs.existsSync(path.resolve('node_modules'));
 if (nodeModulesExists) {
   record({
@@ -296,23 +248,6 @@ if (nodeModulesExists) {
     status: 'warn',
     message: 'node_modules is missing',
     details: 'Run `just setup` (or `pnpm install`) to install dependencies.',
-    required: false,
-  });
-}
-
-const pairingTokenExists = fs.existsSync(path.resolve('data', 'pairing-token.txt'));
-if (pairingTokenExists) {
-  record({
-    name: 'Pairing Token',
-    status: 'ok',
-    message: 'data/pairing-token.txt exists',
-    required: false,
-  });
-} else {
-  record({
-    name: 'Pairing Token',
-    status: 'info',
-    message: 'data/pairing-token.txt not found (created on first `just backend-up`)',
     required: false,
   });
 }

@@ -18,7 +18,6 @@
     "test:e2e:firefox": "node e2e/firefox-smoke.mjs"
   },
   "dependencies": {
-    "@milujufilmy/contracts": "workspace:*",
     "@vitejs/plugin-react": "^5.0.0",
     "@wxt-dev/module-react": "^1.1.0",
     "react": "^19.0.0",
